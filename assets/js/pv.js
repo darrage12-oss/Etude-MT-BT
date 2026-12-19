@@ -1,7 +1,12 @@
 /* ════════════════════════════════════════════════════════════════════════
    ÉTUDES LIGNES MT-BT · MODULE PV (Procès-Verbaux)
    - PV DE PIQUETAGE  ·  PV DE RECOLEMENT
-   - Ajouter / Modifier / Aperçu / Imprimer (avec Logo SRM) / Supprimer
+   - Numéro de demande repris automatiquement des données de l'affaire
+     (P.info.demande, sinon n° d'affaire) — les 2 PV
+   - PV de piquetage aligné sur le PV de récolement : Demande N° + OBJET +
+     MEMBRES PRESENTS (M. + signataires numérotés) + tableau de signatures
+   - Signataires dynamiques : ajouter / supprimer
+   - Ajouter / Modifier / Aperçu / Imprimer (Logo SRM) / Supprimer
    Chaque PV est rattaché à l'affaire courante (P.pv) et sauvegardé dans le
    LocalStorage avec le reste du dossier (Offline-First, synchro Cloud incluse).
    ════════════════════════════════════════════════════════════════════════ */
@@ -29,6 +34,15 @@
     try { if (typeof toast === 'function') { toast(msg); return; } } catch (e) {}
     try { console.log('[PV]', msg); } catch (e) {}
   }
+  /* N° de demande : priorité à la saisie du PV, sinon repris de l'affaire */
+  function affDemande() {
+    const info = (window.P && P.info) || {};
+    return info.demande || info.num || info.refAffaire || '';
+  }
+  function resolveDemande(f) {
+    const v = f && f.demande != null ? String(f.demande).trim() : '';
+    return v || affDemande();
+  }
 
   /* ─────────────────────────── données ─────────────────────────── */
   function pvStore() {
@@ -42,84 +56,124 @@
     try { if (typeof touch === 'function') touch(); else if (typeof saveStorage === 'function') saveStorage(); } catch (e) {}
   }
 
+  const DEF_SIGNS_PIQ = () => ([
+    { nom: '', qualite: 'Représentant de la Commune' },
+    { nom: 'DARRAGE Ayoub', qualite: 'Représentant SRM-TTA/Dp Ouazzane' },
+    { nom: '', qualite: 'Représentant du conseil provincial Ouazzane' },
+    { nom: '', qualite: 'Représentant Entreprise HS INFRA' }
+  ]);
+  const DEF_SIGNS_REC = () => ([
+    { nom: '', qualite: 'Représentant de la Commune' },
+    { nom: '', qualite: 'Représentant du conseil provincial Ouazzane' },
+    { nom: 'DARRAGE Ayoub', qualite: 'Représentant SRM-TTA/Dp Ouazzane' },
+    { nom: 'HS INFRA', qualite: 'Représentant Entreprise HS INFRA' }
+  ]);
+  const OBJET_PIQ_DEF = "Déviation du réseau électrique Basse Tension (BT) situé sur l'artère principale de la ville d'Ouezzane (à proximité de la Commune), relevant de la Commune Territoriale Ouezzane, Province de Ouezzane.";
+  const DECL_PIQ_DEF = "Contradictoirement et d'un commun accord à l'examen du tracé et à " + OBJET_PIQ_DEF;
   const DEF_PIQ = () => ({
-    rep1: "Commune Territoriale d'Ouezzane, Sté BERRAHO Abdelmalki (Client) et Société BEKKI NOUR-EDDINE.",
-    monsieur: 'DARRAGE Ayoub',
-    qualite: 'SRM-TTA Direction provincial de Ouazzane.',
+    demande: affDemande(),
+    objet: ((window.P && P.info && P.info.objet) || '').trim() || OBJET_PIQ_DEF,
+    decl: DECL_PIQ_DEF,
     date_op: todayISO(),
-    objet: "Contradictoirement et d'un commun accord à l'examen du tracé et à Déviation du réseau électrique Basse Tension (BT) situé sur l'artère principale de la ville d'Ouezzane (à proximité de la Commune), relevant de la Commune Territoriale Ouezzane, Province de Ouezzane.",
     obs: "Au cours de cette opération, aucune remarque défavorable n'a été soulevée par la commission et par conséquent SRM-TTA est autorisé à implanter les supports et faire passer les câbles pour alimenter en énergie électrique le Projet sus-cité.",
-    sig1: 'SRM-TTA',
-    sig2: 'Commune',
-    sig3: 'Sté BERRAHO Abdelmalki Client',
-    sig4: 'SOCIETE BEKKI NOUR-EDDINE.',
     fait_ville: 'Ouezzane',
     fait_date: todayISO(),
-    plan: ''
+    plan: '',
+    signs: DEF_SIGNS_PIQ()
   });
   const DEF_REC = () => ({
     ville: 'Ouezzane',
     date_pv: todayISO(),
-    demande: (window.P && P.info && (P.info.num || P.info.refAffaire)) || '',
+    demande: affDemande(),
     objet: (window.P && P.info && P.info.objet) || '',
-    m1: '', m2: '', m3: 'DARRAGE Ayoub', m4: '',
-    q1: 'Représentant de la Commune',
-    q2: 'Représentant du conseil provincial Ouazzane',
-    q3: 'Représentant SRM-TTA/Dp Ouazzane',
-    q4: 'Représentant Entreprise HS INFRA',
     entreprise: 'HS INFRA',
     date_decl: '',
     date_sortie: todayISO(),
-    constat: 'les travaux sont réalisés conformément aux plans de piquetage approuvés par SRM-TTA'
+    constat: 'les travaux sont réalisés conformément aux plans de piquetage approuvés par SRM-TTA',
+    signs: DEF_SIGNS_REC()
   });
+
+  /* Migration des anciens PV (champs sig1-4 / m1-4-q1-4) → signataires */
+  function normalizeF(type, f) {
+    if (!f || typeof f !== 'object') f = type === 'piq' ? DEF_PIQ() : DEF_REC();
+    if (!Array.isArray(f.signs)) {
+      if (type === 'piq' && (f.sig1 || f.sig2 || f.sig3 || f.sig4)) {
+        f.signs = [
+          { nom: f.sig1 || 'SRM-TTA', qualite: '' },
+          { nom: f.sig2 || '', qualite: '' },
+          { nom: f.sig3 || '', qualite: '' },
+          { nom: f.sig4 || '', qualite: '' }
+        ];
+      } else if (type !== 'piq' && (f.m1 !== undefined || f.q1 !== undefined)) {
+        f.signs = [
+          { nom: f.m1 || '', qualite: f.q1 || 'Représentant de la Commune' },
+          { nom: f.m2 || '', qualite: f.q2 || 'Représentant du conseil provincial Ouazzane' },
+          { nom: f.m3 || 'DARRAGE Ayoub', qualite: f.q3 || 'Représentant SRM-TTA/Dp Ouazzane' },
+          { nom: f.m4 || '', qualite: f.q4 || 'Représentant Entreprise' }
+        ];
+      } else {
+        f.signs = type === 'piq' ? DEF_SIGNS_PIQ() : DEF_SIGNS_REC();
+      }
+      ['sig1', 'sig2', 'sig3', 'sig4', 'm1', 'm2', 'm3', 'm4', 'q1', 'q2', 'q3', 'q4'].forEach(k => { delete f[k]; });
+    }
+    if (type === 'piq' && (f.decl === undefined || f.decl === null)) {
+      const oldObjet = f.objet != null ? String(f.objet).trim() : '';
+      f.decl = oldObjet || DECL_PIQ_DEF;
+      f.objet = ((window.P && P.info && P.info.objet) || '').trim() || OBJET_PIQ_DEF;
+    }
+    if (type === 'piq') ['rep1', 'monsieur', 'qualite'].forEach(k => { delete f[k]; });
+    if (f.demande === undefined || f.demande === null) f.demande = affDemande();
+    return f;
+  }
 
   /* ─────────────────────────── feuilles A4 (rendu) ─────────────────────────── */
   function sheetLogo() {
     return `<img class="pv-logo" src="${LOGO}" alt="Logo SRM-TTA">`;
   }
+  function sigListHtml(signs, withM) {
+    return `<div class="pv-mems">` + signs.map((s, i) =>
+      `<p class="pv-mem"><b>${i + 1}-</b> ${withM ? 'M. ' : ''}<span class="pv-dots">${h(s.nom)}</span> : ${h(s.qualite)}</p>`
+    ).join('') + `</div>`;
+  }
+  function sigTableHtml(signs) {
+    const n = Math.max(1, signs.length);
+    let head = '', cells = '';
+    for (let i = 1; i <= n; i++) { head += `<th>${i}</th>`; cells += '<td></td>'; }
+    return `<table class="pv-sig"><tr>${head}</tr><tr>${cells}</tr></table>`;
+  }
   function sheetPiq(f) {
+    const d = resolveDemande(f);
     return `
     <div class="pv-sheet">
       ${sheetLogo()}
-      <h1 class="pv-title">PV de piquetage</h1>
-      <p class="pv-p"><u><b>Représentants</b></u> : <b>${h(f.rep1)}</b></p>
-      <p class="pv-p pv-right"><u><b>d'une part,</b></u></p>
-      <p class="pv-p"><u><b>Monsieur :</b></u> <b>${h(f.monsieur)}</b>,</p>
-      <p class="pv-p"><u><b>Représentant :</b></u> ${h(f.qualite)}</p>
-      <p class="pv-p pv-right"><u><b>d'autre part,</b></u></p>
-      <p class="pv-p">Déclarent avoir procédé le <b>${h(frDate(f.date_op))}</b>. ${h(f.objet)}</p>
+      <h1 class="pv-title"><u>PV de piquetage</u></h1>
+      <p class="pv-p"><u><b>Demande N° :</b></u> <b>${h(d)}</b></p>
+      <p class="pv-p"><u><b>OBJET</b></u> : <b>${h(f.objet)}</b></p>
+      <p class="pv-p"><u><b>MEMBRES PRESENTS:</b></u></p>
+      ${sigListHtml(f.signs || [], true)}
+      <p class="pv-p">Déclarent avoir procédé le <b>${h(frDate(f.date_op))}</b>. ${h(f.decl)}</p>
       <p class="pv-p">${h(f.obs)}</p>
       <p class="pv-p">-: Plan</p>
       ${f.plan ? `<div class="pv-plan"><img src="${h(f.plan)}" alt="Plan"></div>` : '<div class="pv-plan-empty"></div>'}
       <p class="pv-p pv-right"><u><b>Fait à ${h(f.fait_ville)}, le : ${h(frDate(f.fait_date))}</b></u></p>
-      <table class="pv-sig">
-        <tr>
-          <th>${h(f.sig1)}</th><th>${h(f.sig2)}</th><th>${h(f.sig3)}</th><th>${h(f.sig4)}</th>
-        </tr>
-        <tr><td></td><td></td><td></td><td></td></tr>
-      </table>
+      ${sigTableHtml(f.signs || [])}
     </div>`;
   }
   function sheetRec(f) {
-    const mem = (i, m, q) => `<p class="pv-mem"><b>${i}-</b> M. <span class="pv-dots">${h(m)}</span> : ${h(q)}</p>`;
+    const d = resolveDemande(f);
     return `
     <div class="pv-sheet">
       ${sheetLogo()}
       <p class="pv-p pv-right"><b>${h(f.ville)} le : ${h(frDate(f.date_pv))}</b></p>
       <h1 class="pv-title"><u>Procès-Verbal de Récolement des travaux</u></h1>
-      <p class="pv-p"><u><b>Demande N° :</b></u> <b>${h(f.demande)}</b></p>
+      <p class="pv-p"><u><b>Demande N° :</b></u> <b>${h(d)}</b></p>
       <p class="pv-p"><u><b>OBJET</b></u> : <b>${h(f.objet)}</b></p>
       <p class="pv-p"><u><b>MEMBRES PRESENTS:</b></u></p>
-      <div class="pv-mems">
-        ${mem(1, f.m1, f.q1)}${mem(2, f.m2, f.q2)}${mem(3, f.m3, f.q3)}${mem(4, f.m4, f.q4)}
-      </div>
+      ${sigListHtml(f.signs || [], true)}
       <p class="pv-p pv-indent">Suite à la déclaration de fin travaux émanant par l'entreprise ${h(f.entreprise)} de la date ${h(frDate(f.date_decl))}, une sortie sur les lieux pour le récolement des travaux d'électrification en basse tension des foyers de la liste ce jour le ${h(frDate(f.date_sortie))}.</p>
       <p class="pv-p pv-indent">Apres examen et vérification nous avons constaté ce qui suit :</p>
       <p class="pv-p pv-bullet">• &nbsp;${h(f.constat)}</p>
-      <table class="pv-sig">
-        <tr><th>1</th><th>2</th><th>3</th><th>4</th></tr>
-        <tr><td></td><td></td><td></td><td></td></tr>
-      </table>
+      ${sigTableHtml(f.signs || [])}
     </div>`;
   }
   function sheetHtml(type, f) {
@@ -140,6 +194,11 @@
     const m = document.getElementById('pvModal');
     if (m && m.parentNode) m.parentNode.removeChild(m);
   }
+  function doPrint(type, f) {
+    const root = ensurePrintRoot();
+    root.innerHTML = sheetHtml(type, f);
+    setTimeout(() => { try { window.print(); } catch (e) { pvErr('⚠️ Impression impossible : ' + e.message); } }, 60);
+  }
   function openPreview(type, f) {
     closeModal();
     const div = document.createElement('div');
@@ -158,43 +217,26 @@
       </div>`;
     document.body.appendChild(div);
     div.querySelector('#pvCloseBtn').onclick = closeModal;
-    div.querySelector('#pvPrintBtn').onclick = () => {
-      const root = ensurePrintRoot();
-      root.innerHTML = sheetHtml(type, f);
-      setTimeout(() => { try { window.print(); } catch (e) { pvErr('⚠️ Impression impossible : ' + e.message); } }, 60);
-    };
+    div.querySelector('#pvPrintBtn').onclick = () => doPrint(type, f);
   }
 
   /* ─────────────────────────── formulaire éditeur ─────────────────────────── */
   const FLDS = {
     piq: [
-      ['rep1', 'Représentants (partie 1)', 'text'],
-      ['monsieur', 'Monsieur (SRM)', 'text'],
-      ['qualite', 'Qualité / Représentant', 'text'],
+      ['demande', 'Demande N° (reprise automatique)', 'demande'],
+      ['objet', 'OBJET', 'area'],
+      ['decl', 'Déclaration (après la date de l\'opération)', 'area'],
       ['date_op', "Date de l'opération", 'date'],
-      ['objet', "Texte de l'objet (après la date)", 'area'],
       ['obs', 'Observations', 'area'],
-      ['sig1', 'Signature 1 (titre)', 'text'],
-      ['sig2', 'Signature 2 (titre)', 'text'],
-      ['sig3', 'Signature 3 (titre)', 'text'],
-      ['sig4', 'Signature 4 (titre)', 'text'],
       ['fait_ville', 'Fait à (ville)', 'text'],
       ['fait_date', 'Fait le', 'date'],
       ['plan', 'Plan (image facultative)', 'img']
     ],
     rec: [
+      ['demande', 'Demande N° (reprise automatique)', 'demande'],
       ['ville', 'Ville', 'text'],
       ['date_pv', 'Date du PV', 'date'],
-      ['demande', 'Demande N°', 'text'],
       ['objet', 'OBJET', 'area'],
-      ['m1', 'Membre 1 — Nom', 'text'],
-      ['q1', 'Membre 1 — Qualité', 'text'],
-      ['m2', 'Membre 2 — Nom', 'text'],
-      ['q2', 'Membre 2 — Qualité', 'text'],
-      ['m3', 'Membre 3 — Nom', 'text'],
-      ['q3', 'Membre 3 — Qualité', 'text'],
-      ['m4', 'Membre 4 — Nom', 'text'],
-      ['q4', 'Membre 4 — Qualité', 'text'],
       ['entreprise', 'Entreprise', 'text'],
       ['date_decl', 'Date déclaration fin travaux', 'date'],
       ['date_sortie', 'Date sortie sur les lieux', 'date'],
@@ -202,9 +244,32 @@
     ]
   };
 
-  function fieldHtml(key, label, kind, val) {
+  function signRowsHtml(signs) {
+    return (signs || []).map((s, i) => `
+      <div class="pv-sign-row" data-si="${i}">
+        <span class="pv-sign-num">${i + 1}-</span>
+        <input class="pv-inp pv-sign-nom" type="text" placeholder="Nom du signataire" value="${h(s.nom || '')}">
+        <input class="pv-inp pv-sign-qualite" type="text" placeholder="Qualité / fonction" value="${h(s.qualite || '')}">
+        <button type="button" class="btn sm danger pv-sign-del" title="Supprimer ce signataire">🗑️ Supprimer</button>
+      </div>`).join('');
+  }
+  function fieldHtml(key, label, kind, val, f) {
     if (kind === 'area') {
       return `<label class="pv-fld pv-fld-w"><span>${h(label)}</span><textarea id="pv_f_${key}" class="pv-inp pv-area">${h(val || '')}</textarea></label>`;
+    }
+    if (kind === 'demande') {
+      return `<label class="pv-fld"><span>${h(label)}</span>
+        <span class="pv-demande-ctl">
+          <input id="pv_f_${key}" class="pv-inp" type="text" value="${h(val || '')}" placeholder="ex. 800117174">
+          <button type="button" class="btn sm" id="pvDemandeAuto" title="Reprendre le numéro de l'affaire courante">🔄 N° de l'affaire</button>
+        </span></label>`;
+    }
+    if (kind === 'signs') {
+      return `<div class="pv-fld pv-fld-w">
+        <span>${h(label)}</span>
+        <div id="pvSigns">${signRowsHtml(f && f.signs)}</div>
+        <button type="button" class="btn pri sm" id="pvSignAdd" style="align-self:flex-start;margin-top:4px">➕ Ajouter un signataire</button>
+      </div>`;
     }
     if (kind === 'img') {
       return `<label class="pv-fld pv-fld-w"><span>${h(label)}</span>
@@ -251,18 +316,16 @@
           </div>
         </div>
         <div class="tw"><table class="db-table">
-          <thead><tr><th style="width:40px">N°</th><th style="width:100px">Date</th><th>Référence / Demande</th><th>Objet</th><th style="width:110px">MAJ</th><th style="width:280px">Actions</th></tr></thead>
+          <thead><tr><th style="width:40px">N°</th><th style="width:100px">Date</th><th>Demande N°</th><th>Objet</th><th style="width:110px">MAJ</th><th style="width:280px">Actions</th></tr></thead>
           <tbody>
             ${items.length === 0 ? '<tr><td colspan="6" style="text-align:center;opacity:.7">Aucun PV pour l\'instant — cliquez sur « Ajouter un PV ».</td></tr>' : ''}
             ${items.map((it, i) => {
-              const f = it.f || {};
-              const ref = type === 'piq' ? ('PV Piquetage · ' + frDate(f.date_op)) : (f.demande || '—');
-              const obj = type === 'piq' ? (f.objet || '') : (f.objet || '');
+              const f = normalizeF(type, it.f || {});
               return `<tr>
                 <td><b>${i + 1}</b></td>
                 <td>${h(frDate(type === 'piq' ? f.date_op : f.date_pv))}</td>
-                <td><b>${h(String(ref).slice(0, 40))}</b></td>
-                <td>${h(String(obj).slice(0, 60))}</td>
+                <td><b>${h(resolveDemande(f))}</b></td>
+                <td>${h(String(f.objet || '').slice(0, 60))}</td>
                 <td>${it.upd ? new Date(it.upd).toLocaleDateString('fr-FR') : '—'}</td>
                 <td>
                   <button class="btn sm" data-pv-act="edit" data-pv-id="${h(it.id)}">✏️ Modifier</button>
@@ -279,7 +342,7 @@
 
     /* ── vue : éditeur (ajouter / modifier) ── */
     const editHtml = (type, item) => {
-      const f = item ? (item.f || {}) : (type === 'piq' ? DEF_PIQ() : DEF_REC());
+      const f = normalizeF(type, item ? (item.f || {}) : (type === 'piq' ? DEF_PIQ() : DEF_REC()));
       const fields = FLDS[type === 'piq' ? 'piq' : 'rec'];
       return `
       <div class="card pane">
@@ -292,7 +355,8 @@
           </div>
         </div>
         <div class="pv-form">
-          ${fields.map(([k, l, kind]) => fieldHtml(k, l, kind, f[k])).join('')}
+          ${fields.map(([k, l, kind]) => fieldHtml(k, l, kind, f[k], f)).join('')}
+          ${fieldHtml('signs', 'Signataires (ajouter / supprimer)', 'signs', null, f)}
         </div>
       </div>`;
     };
@@ -316,12 +380,9 @@
             if (!it) return;
             const act = b.dataset.pvAct;
             if (act === 'edit') { pvEditId = it.id; pvView = 'edit'; renderView(); }
-            else if (act === 'preview') openPreview(pvType, it.f || {});
-            else if (act === 'print') {
-              const root = ensurePrintRoot();
-              root.innerHTML = sheetHtml(pvType, it.f || {});
-              setTimeout(() => { try { window.print(); } catch (e) { pvErr('⚠️ Impression impossible : ' + e.message); } }, 60);
-            } else if (act === 'del') {
+            else if (act === 'preview') openPreview(pvType, normalizeF(pvType, it.f || {}));
+            else if (act === 'print') doPrint(pvType, normalizeF(pvType, it.f || {}));
+            else if (act === 'del') {
               if (b.dataset.arm) {
                 const idx = items.findIndex(x => x.id === it.id);
                 if (idx >= 0) items.splice(idx, 1);
@@ -342,20 +403,71 @@
       const items = store[pvType === 'piq' ? 'piquetage' : 'recolement'];
       const item = pvEditId ? items.find(x => x.id === pvEditId) : null;
       el.innerHTML = editHtml(pvType, item);
+
+      /* signataires dynamiques */
+      const signsBox = el.querySelector('#pvSigns');
+      const renumberSigns = () => {
+        signsBox.querySelectorAll('.pv-sign-row').forEach((r, i) => {
+          r.dataset.si = i;
+          const n = r.querySelector('.pv-sign-num');
+          if (n) n.textContent = (i + 1) + '-';
+        });
+      };
+      const bindSignDel = (row) => {
+        const b = row.querySelector('.pv-sign-del');
+        if (b) b.onclick = () => { row.remove(); renumberSigns(); };
+      };
+      signsBox.querySelectorAll('.pv-sign-row').forEach(bindSignDel);
+      el.querySelector('#pvSignAdd').onclick = () => {
+        const row = document.createElement('div');
+        row.className = 'pv-sign-row';
+        row.innerHTML = `
+          <span class="pv-sign-num">-</span>
+          <input class="pv-inp pv-sign-nom" type="text" placeholder="Nom du signataire">
+          <input class="pv-inp pv-sign-qualite" type="text" placeholder="Qualité / fonction">
+          <button type="button" class="btn sm danger pv-sign-del" title="Supprimer ce signataire">🗑️ Supprimer</button>`;
+        signsBox.appendChild(row);
+        bindSignDel(row);
+        renumberSigns();
+        const inp = row.querySelector('.pv-sign-nom');
+        if (inp) inp.focus();
+      };
+
+      /* n° de demande : reprise automatique */
+      const demandBtn = el.querySelector('#pvDemandeAuto');
+      if (demandBtn) {
+        demandBtn.onclick = () => {
+          const inp = el.querySelector('#pv_f_demande');
+          if (inp) { inp.value = affDemande(); pvErr('🔄 N° de demande repris de l\'affaire : ' + (affDemande() || '(vide)')); }
+        };
+      }
+
       const collect = () => {
         const f = {};
-        FLDS[pvType === 'piq' ? 'piq' : 'rec'].forEach(([k]) => {
+        FLDS[pvType === 'piq' ? 'piq' : 'rec'].forEach(([k, , kind]) => {
+          if (kind === 'demande') {
+            const input = el.querySelector('#pv_f_demande');
+            f.demande = input ? (input.value || '').trim() : '';
+            return;
+          }
           const input = el.querySelector('#pv_f_' + k);
           if (input && input.type !== 'file') f[k] = input.value || '';
         });
-        // plan conservé (saisie fichier gérée à part)
-        f.plan = item ? (item.f && item.f.plan) || '' : (function () {
-          const holder = el.querySelector('#pv_f_plan');
-          return holder && holder.dataset.keep ? holder.dataset.keep : '';
-        })();
+        f.signs = [...signsBox.querySelectorAll('.pv-sign-row')].map(r => ({
+          nom: (r.querySelector('.pv-sign-nom') || {}).value || '',
+          qualite: (r.querySelector('.pv-sign-qualite') || {}).value || ''
+        })).filter(s => s.nom.trim() || s.qualite.trim());
+        f.plan = item ? (item.f && item.f.plan) || '' : '';
         return f;
       };
-      // image du plan
+      const mergePlan = (f) => {
+        const holder = el.querySelector('#pv_f_plan');
+        if (holder && holder.dataset.keep) f.plan = holder.dataset.keep;
+        else if (item && item.f && item.f.plan) f.plan = item.f.plan;
+        return f;
+      };
+
+      /* image du plan */
       const planInput = el.querySelector('#pv_f_plan');
       const clearBtn = el.querySelector('#pvImgClear');
       if (clearBtn) {
@@ -388,19 +500,13 @@
           rd.readAsDataURL(file);
         };
       }
+
       el.querySelector('#pvCancel').onclick = () => { pvView = 'list'; renderView(); };
       el.querySelector('#pvPreview').onclick = () => {
-        const f = collect();
-        if (item && item.f && item.f.plan && !f.plan) f.plan = item.f.plan;
-        const holder = el.querySelector('#pv_f_plan');
-        if (holder && holder.dataset.keep) f.plan = holder.dataset.keep;
-        openPreview(pvType, f);
+        openPreview(pvType, mergePlan(collect()));
       };
       el.querySelector('#pvSave').onclick = () => {
-        const f = collect();
-        const holder = el.querySelector('#pv_f_plan');
-        if (holder && holder.dataset.keep) f.plan = holder.dataset.keep;
-        else if (item && item.f) f.plan = item.f.plan || '';
+        const f = mergePlan(collect());
         const arr = store[pvType === 'piq' ? 'piquetage' : 'recolement'];
         if (item) {
           item.f = f;

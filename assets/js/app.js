@@ -2334,6 +2334,7 @@ function delP() {
       return;
     }
   }
+  if (window.MU && MU.noteDeleted) MU.noteDeleted(id);
   plist = plist.filter(x => x.id !== id);
   saveStorage();
   if (plist.length) {
@@ -15024,8 +15025,9 @@ function panePiq(el, targetP = P, uiState = null) {
                   <select id="ev-work-sup" class="acc-eval-work-sel" title="1. Choix des travaux : si travail avec montage, la base de données s'active ci-dessous"></select>
                   <span id="evWorkSt-sup" class="ev-work-state-pill">Verrouillé</span>
                 </div>
-                <div class="eval-slot-row"><select id="ev-slot-sup1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-sup1" value="1"></div>
-                <div class="eval-slot-row"><select id="ev-slot-sup2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-sup2" value="1"></div>
+                <div class="eval-slot-row" data-grp="sup" data-n="1"><select id="ev-slot-sup1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-sup1" value="1"></div>
+                <div class="eval-slot-row" data-grp="sup" data-n="2"><select id="ev-slot-sup2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-sup2" value="1"></div>
+                <div class="ev-addrow"><button type="button" class="ev-addrow-btn" data-grp="sup" title="Ajouter une ligne matériel">➕ Ajouter une ligne</button></div>
               </div>
 
               <div id="evGrpCab" style="order:${evalActiveTab === 'mt' ? 2 : 3}">
@@ -15034,8 +15036,9 @@ function panePiq(el, targetP = P, uiState = null) {
                   <select id="ev-work-cab" class="acc-eval-work-sel" title="Choix initial travaux câbles"></select>
                   <span id="evWorkSt-cab" class="ev-work-state-pill">Verrouillé</span>
                 </div>
-                <div class="eval-slot-row"><select id="ev-slot-cab1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-cab1" value="1"></div>
-                <div class="eval-slot-row"><select id="ev-slot-cab2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-cab2" value="1"></div>
+                <div class="eval-slot-row" data-grp="cab" data-n="1"><select id="ev-slot-cab1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-cab1" value="1"></div>
+                <div class="eval-slot-row" data-grp="cab" data-n="2"><select id="ev-slot-cab2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-cab2" value="1"></div>
+                <div class="ev-addrow"><button type="button" class="ev-addrow-btn" data-grp="cab" title="Ajouter une ligne matériel">➕ Ajouter une ligne</button></div>
               </div>
 
               <div id="evGrpArm" style="order:${evalActiveTab === 'mt' ? 3 : 2}">
@@ -15044,8 +15047,9 @@ function panePiq(el, targetP = P, uiState = null) {
                   <select id="ev-work-arm" class="acc-eval-work-sel" title="Choix initial travaux armement"></select>
                   <span id="evWorkSt-arm" class="ev-work-state-pill">Verrouillé</span>
                 </div>
-                <div class="eval-slot-row"><select id="ev-slot-arm1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-arm1" value="1"></div>
-                <div class="eval-slot-row"><select id="ev-slot-arm2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-arm2" value="1"></div>
+                <div class="eval-slot-row" data-grp="arm" data-n="1"><select id="ev-slot-arm1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-arm1" value="1"></div>
+                <div class="eval-slot-row" data-grp="arm" data-n="2"><select id="ev-slot-arm2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-arm2" value="1"></div>
+                <div class="ev-addrow"><button type="button" class="ev-addrow-btn" data-grp="arm" title="Ajouter une ligne matériel">➕ Ajouter une ligne</button></div>
               </div>
 
               <div id="evGrpAcc" style="order:4">
@@ -15054,8 +15058,9 @@ function panePiq(el, targetP = P, uiState = null) {
                   <select id="ev-work-acc" class="acc-eval-work-sel" title="Choix initial travaux isolateurs / accessoires"></select>
                   <span id="evWorkSt-acc" class="ev-work-state-pill">Verrouillé</span>
                 </div>
-                <div class="eval-slot-row"><select id="ev-slot-acc1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-acc1" value="1"></div>
-                <div class="eval-slot-row"><select id="ev-slot-acc2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-acc2" value="1"></div>
+                <div class="eval-slot-row" data-grp="acc" data-n="1"><select id="ev-slot-acc1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-acc1" value="1"></div>
+                <div class="eval-slot-row" data-grp="acc" data-n="2"><select id="ev-slot-acc2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-acc2" value="1"></div>
+                <div class="ev-addrow"><button type="button" class="ev-addrow-btn" data-grp="acc" title="Ajouter une ligne matériel">➕ Ajouter une ligne</button></div>
               </div>
             </div>
 
@@ -15076,8 +15081,9 @@ function panePiq(el, targetP = P, uiState = null) {
                   <select id="ev-work-conn" class="acc-eval-work-sel" title="Choix initial travaux IACM / Connecteurs"></select>
                   <span id="evWorkSt-conn" class="ev-work-state-pill">Verrouillé</span>
                 </div>
-                <div class="eval-slot-row"><select id="ev-slot-conn1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-conn1" value="1"></div>
-                <div class="eval-slot-row"><select id="ev-slot-conn2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-conn2" value="1"></div>
+                <div class="eval-slot-row" data-grp="conn" data-n="1"><select id="ev-slot-conn1"></select><input type="number" step="any" class="ev-qty" id="ev-qte-conn1" value="1"></div>
+                <div class="eval-slot-row" data-grp="conn" data-n="2"><select id="ev-slot-conn2"></select><input type="number" step="any" class="ev-qty" id="ev-qte-conn2" value="1"></div>
+                <div class="ev-addrow"><button type="button" class="ev-addrow-btn" data-grp="conn" title="Ajouter une ligne matériel">➕ Ajouter une ligne</button></div>
               </div>
 
               <div>
@@ -15094,12 +15100,13 @@ function panePiq(el, targetP = P, uiState = null) {
                   </div>
                   <div id="evAutresContainer">
                     ${Array.from({ length: 10 }, (_, i) => `
-                      <div class="eval-slot-row">
+                      <div class="eval-slot-row" data-grp="aut" data-n="${i + 1}">
                         <select id="ev-slot-aut${i + 1}"></select>
                         <input type="number" step="any" class="ev-qty" id="ev-qte-aut${i + 1}" value="1">
                       </div>
                     `).join('')}
                   </div>
+                  <div class="ev-addrow"><button type="button" class="ev-addrow-btn" data-grp="aut" title="Ajouter une ligne matériel">➕ Ajouter une ligne</button></div>
                 </div>
 
                 <div class="eval-auto-linked" id="evAutoLinkedBox" style="display:none"></div>
@@ -15391,6 +15398,58 @@ function panePiq(el, targetP = P, uiState = null) {
       }
       EvCombo.sync(sel);
     });
+
+    // ── Lignes matériel : 1 visible par défaut, bouton ➕ en ajoute une par une (données conservées) ──
+    {
+      const evRowMem = (window.__evRowMem = window.__evRowMem || {});
+      const evRowKey = (g) => String(typeof evalActiveTab !== 'undefined' ? evalActiveTab : '') + ':' + g;
+      const applyEvRowVis = () => {
+        ['sup', 'cab', 'arm', 'acc', 'conn', 'aut'].forEach(g => {
+          const rows = [...el.querySelectorAll('.eval-slot-row[data-grp="' + g + '"]')];
+          if (!rows.length) return;
+          let lastWithData = 1;
+          rows.forEach(r => {
+            const n = parseInt(r.dataset.n || '0', 10);
+            const sel = r.querySelector('select');
+            const q = r.querySelector('input');
+            const hasData = (sel && sel.value) || (q && q.value && q.value !== '1');
+            if (hasData && n > lastWithData) lastWithData = n;
+          });
+          const memKey = evRowKey(g);
+          const target = Math.max(1, lastWithData, evRowMem[memKey] || 1);
+          let vis = 0;
+          rows.forEach(r => {
+            const n = parseInt(r.dataset.n || '0', 10);
+            const show = n <= target;
+            r.style.display = show ? '' : 'none';
+            if (show) vis++;
+          });
+          evRowMem[memKey] = Math.max(evRowMem[memKey] || 1, vis);
+          const btn = el.querySelector('.ev-addrow-btn[data-grp="' + g + '"]');
+          if (btn) {
+            const maxed = vis >= rows.length;
+            btn.style.display = maxed ? 'none' : '';
+            btn.title = 'Ajouter une ligne matériel (' + vis + '/' + rows.length + ')';
+          }
+        });
+      };
+      el.querySelectorAll('.ev-addrow-btn').forEach(b => {
+        b.onclick = () => {
+          const g = b.dataset.grp;
+          const memKey = evRowKey(g);
+          const rows = [...el.querySelectorAll('.eval-slot-row[data-grp="' + g + '"]')];
+          const vis = rows.filter(r => r.style.display !== 'none').length;
+          if (vis < rows.length) evRowMem[memKey] = vis + 1;
+          applyEvRowVis();
+          const next = rows[Math.min(vis, rows.length - 1)];
+          if (next) {
+            const sel = next.querySelector('select');
+            if (sel && sel.focus) sel.focus();
+          }
+        };
+      });
+      applyEvRowVis();
+    }
 
     // Mise à jour du fil d'Ariane visuel du Flux Guidé
     const stepsEl = el.querySelector('#evGuidedSteps');

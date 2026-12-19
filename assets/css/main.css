@@ -4268,3 +4268,62 @@ html[data-theme="navy-btp"] .acc-eval-work-sel { font-size: 12.5px !important; }
   .pv-modal, .app, .sidebar, .topbar { display: none !important; }
 }
 @page { size: A4 portrait; margin: 12mm; }
+.pv-sign-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.pv-sign-num { font-size: 12.5px; font-weight: 800; color: #2c4368; width: 24px; text-align: right; flex: none; }
+.pv-sign-row .pv-inp { flex: 1; }
+.pv-sign-del { flex: none; }
+.pv-demande-ctl { display: flex; gap: 6px; align-items: center; }
+.pv-demande-ctl .pv-inp { flex: 1; }
+
+/* ═══════ Lignes matériel dynamiques (Piquetage / Chiffrage / Feuille) ═══════ */
+.ev-addrow { margin-top: 3px; }
+.ev-addrow-btn { font-size: 11px; font-weight: 800; padding: 2px 10px; border: 1.5px dashed #2c4368; border-radius: 6px; background: #eef4fb; color: #2c4368; cursor: pointer; }
+.ev-addrow-btn:hover { background: #dce8f6; border-style: solid; }
+
+/* ═══════ Affaire : mise en page compacte (sans zoom, sans défilement) ═══════ */
+.acc-saisie-frame { padding: 8px 10px 9px !important; margin-bottom: 7px !important; border-radius: 8px !important; }
+.acc-hdr-row { margin-bottom: 6px !important; gap: 9px !important; align-items: center !important; }
+.acc-agent-box .acc-agent-lbl { padding: 2px 6px !important; font-size: 11px !important; }
+.acc-agent-box input { padding: 3px 7px !important; }
+.acc-title-box { padding: 4px 14px !important; box-shadow: 3px 3px 0 #0f172a !important; }
+.acc-title-box h2 { font-size: 18px !important; }
+.acc-date-box input[type="date"] { padding: 3px 7px !important; width: 142px !important; box-shadow: 2px 2px 0 #0f172a !important; }
+.acc-group-panel { padding: 5px 8px !important; margin-bottom: 5px !important; }
+.acc-block-kicker { margin-bottom: 4px !important; padding: 2px 8px !important; min-height: 0 !important; }
+.acc-inline-row { gap: 5px !important; margin-bottom: 4px !important; }
+.acc-lbl { padding: 3px 6px !important; font-size: 11px !important; }
+.acc-field input, .acc-field select, .acc-field textarea { padding: 2.5px 6px !important; min-height: 0 !important; }
+.acc-field.grow { min-width: 150px !important; }
+.acc-field.grow2 { min-width: 200px !important; }
+.acc-red-divider { margin: 4px 0 !important; }
+.demande-big { padding: 3px 8px !important; }
+.nom-client-field input { padding: 3px 7px !important; }
+.acc-saisie-frame .pill, .acc-saisie-frame .badge { padding: 1px 8px !important; font-size: 11px !important; }
+
+/* ── Modale « Synchronisation Temps Réel » (EMQX Cloud) ── */
+.mu-overlay { position: fixed; inset: 0; z-index: 99998; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.mu-modal-card { width: min(620px, 96vw); background: #fff; border-radius: 14px; box-shadow: 0 24px 70px rgba(0, 0, 0, .35); overflow: hidden; }
+.mu-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; border-bottom: 1.5px solid #e2e8f0; }
+.mu-modal-head h3 { margin: 0; font-size: 16.5px; font-weight: 800; color: #0f172a; }
+.mu-modal-x { border: none; background: none; font-size: 16px; cursor: pointer; color: #64748b; padding: 4px 8px; border-radius: 6px; }
+.mu-modal-x:hover { background: #f1f5f9; }
+.mu-modal-body { padding: 16px 20px; }
+.mu-modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px 16px; border-top: 1.5px solid #e2e8f0; background: #f8fafc; }
+.msm-banner { display: flex; gap: 12px; align-items: flex-start; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; border: 1.5px solid transparent; }
+.msm-banner .msm-ic { font-size: 20px; line-height: 1.2; }
+.msm-banner .msm-t { font-weight: 800; font-size: 13.5px; margin-bottom: 2px; }
+.msm-banner .msm-d { font-size: 12px; line-height: 1.55; }
+.msm-green { background: #dcfce7; border-color: #86efac; color: #14532d; }
+.msm-blue { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.msm-amber { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+.msm-red { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
+.msm-grey { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+.msm-lbl { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: #64748b; text-transform: uppercase; margin: 2px 0 6px; }
+.msm-help { font-size: 11px; color: #64748b; margin: 6px 2px 12px; line-height: 1.5; }
+.msm-server { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; }
+.msm-server-st { font-size: 12.5px; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+.msm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.msm-adv { margin-top: 10px; font-size: 11.5px; color: #475569; }
+.msm-adv summary { cursor: pointer; font-weight: 700; }
+.msm-adv .mu-inp { margin-top: 6px; }
+.msm-msg { min-height: 16px; font-size: 12px; font-weight: 700; margin-top: 10px; color: #0f172a; }

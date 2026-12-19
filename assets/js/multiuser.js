@@ -2,7 +2,7 @@
    ÉTUDES LIGNES MT-BT · MODULE MULTI-UTILISATEURS / OFFLINE-FIRST
    - Écran de connexion & rôles (Utilisateur / Administrateur)
    - Cloisonnement des affaires par utilisateur
-   - Synchronisation Cloud Supabase (REST) + fonctionnement hors-ligne
+   - Synchronisation temps réel EMQX Cloud (MQTT over WSS, canal « etude_line_mtbt ») + hors-ligne
    - Espace Administration : comptes + configuration Cloud + consolidation
    Les données restent toujours maîtresses dans le LocalStorage (Offline-First) :
    le Cloud n'est qu'un miroir de sauvegarde / partage.
@@ -12,7 +12,6 @@
 
   const K_USERS = 'srm_users_v1';
   const K_SESSION = 'srm_session_v1';
-  const K_CLOUD = 'srm_cloud_cfg_v1';
   const K_CACHE = 'srm_cloud_cache_v1';
   const K_META = 'srm_sync_meta_v1';
 
@@ -158,7 +157,7 @@
           <button id="muLoginBtn" class="mu-login-btn">Se connecter</button>
           <button type="button" id="muForgotLink" class="mu-link">🔑 Mot de passe oublié ? Récupérer via le Gmail</button>
           <div class="mu-login-hint">Compte <b>Administrateur</b> par défaut : <b>admin / admin123</b> — à modifier depuis « Administration & Consolidation ».</div>
-          <div class="mu-login-hint" style="opacity:.75">Fonctionne hors-ligne : vos données sont d'abord enregistrées sur ce PC (LocalStorage), puis synchronisées vers Supabase dès qu'Internet est disponible.</div>
+          <div class="mu-login-hint" style="opacity:.75">Fonctionne hors-ligne : vos données sont d'abord enregistrées sur ce PC (LocalStorage), puis synchronisées en temps réel entre tous les appareils via le canal EMQX.</div>
         </div>
         <div id="muRecover" style="display:none">
           <h2 class="mu-login-title">🔑 Récupération du mot de passe</h2>
@@ -248,48 +247,165 @@
     setTimeout(() => { const u = div.querySelector('#muUser'); if (u) u.focus(); }, 60);
   }
 
-  /* ─────────────────── synchronisation Cloud (Supabase REST) ─────────────────── */
-  let syncState = 'local';   // 'local' | 'syncing' | 'synced'
+  /* ─────────────────── synchronisation temps réel (EMQX Cloud · MQTT over WSS) ─────────────────── */
+  const K_EMQX = 'srm_emqx_cfg_v1';
+  const K_RM = 'srm_tomb_v1';          // tombstones d'affaires supprimées
+  const K_RM_USERS = 'srm_urm_v1';     // comptes utilisateurs supprimés
+  const DEFAULT_TOPIC = 'etude_line_mtbt';
+  let syncState = 'off';    // 'off' (non configuré) | 'connecting' | 'online' | 'local' (configuré, pas connecté)
   let lastSyncTs = 0;
   let dirty = false;
   let syncTimer = null;
+  let client = null;        // client MQTT (mqtt.js) — temps réel
+  let applyingRemote = false;
+  const pubLog = {};        // id -> upd déjà publié (anti-écho / détection de suppressions)
 
-  function cloudCfg() { return loadJ(K_CLOUD, { url: '', key: '' }); }
-  function setCloudCfg(cfg) { saveJ(K_CLOUD, cfg || { url: '', key: '' }); refreshPill(); }
+  function emqxCfg() {
+    return loadJ(K_EMQX, { url: '', clientId: '', user: '', pass: '', topic: DEFAULT_TOPIC });
+  }
+  function setEmqxCfg(cfg) {
+    const c = Object.assign(emqxCfg(), cfg || {});
+    if (!c.topic) c.topic = DEFAULT_TOPIC;
+    saveJ(K_EMQX, c);
+    refreshPill();
+    return c;
+  }
+  function emqxTopic() { return (emqxCfg().topic || DEFAULT_TOPIC).trim() || DEFAULT_TOPIC; }
+  function myClientId() {
+    const cfg = emqxCfg();
+    if (!cfg.clientId) {
+      cfg.clientId = 'ttamtbt-' + Math.random().toString(36).slice(2, 9);
+      saveJ(K_EMQX, cfg);
+    }
+    return cfg.clientId;
+  }
 
   function pillInfo() {
-    const cfg = cloudCfg();
-    if (syncState === 'syncing') return { cls: 'mu-syncing', html: '🔄 Synchronisation en cours...', title: 'Synchronisation Cloud en cours' };
+    const cfg = emqxCfg();
     if (!navigator.onLine) return { cls: 'mu-off', html: '🔴 Hors-ligne (sauvegarde locale)', title: 'Aucune connexion Internet : données enregistrées localement' };
-    if (!cfg.url || !cfg.key) return { cls: 'mu-local', html: '💾 Local (Cloud non configuré)', title: 'Configurez Supabase dans Administration & Consolidation' };
-    if (syncState === 'synced' && lastSyncTs) return { cls: 'mu-on', html: '🟢 En ligne - Synchronisé', title: 'Dernière synchronisation : ' + new Date(lastSyncTs).toLocaleString('fr-FR') };
-    return { cls: 'mu-warn', html: '🟠 En ligne — non synchronisé', title: 'Connectivité OK, synchronisation en attente' };
+    if (!cfg.url) return { cls: 'mu-local', html: '💾 Local (EMQX non configuré)', title: 'Cliquez sur la pastille pour configurer le canal de synchronisation' };
+    if (syncState === 'connecting') return { cls: 'mu-syncing', html: '🔄 Connexion EMQX en cours...', title: 'Connexion au canal « ' + emqxTopic() + ' »' };
+    if (syncState === 'online') return { cls: 'mu-on', html: '🟢 En ligne - Synchronisé', title: 'Canal « ' + emqxTopic() + ' » · temps réel · dernière synchro : ' + (lastSyncTs ? new Date(lastSyncTs).toLocaleString('fr-FR') : '—') };
+    return { cls: 'mu-warn', html: '🟠 En ligne — non synchronisé', title: 'Canal EMQX configuré mais non connecté' };
   }
   function refreshPill() {
     const el = document.getElementById('syncPill');
-    if (!el) return;
-    const pi = pillInfo();
-    el.className = 'mu-sync-pill ' + pi.cls;
-    el.innerHTML = pi.html;
-    el.title = pi.title;
+    if (el) {
+      const pi = pillInfo();
+      el.className = 'mu-sync-pill ' + pi.cls;
+      el.innerHTML = pi.html;
+      el.title = pi.title;
+      el.style.cursor = 'pointer';
+      el.onclick = openSyncModal;
+    }
+    refreshSyncModal();
   }
 
-  async function rest(cfg, method, table, body, qs) {
-    const url = String(cfg.url || '').replace(/\/+$/, '') + '/rest/v1/' + table + (qs || '');
-    const headers = {
-      'apikey': cfg.key,
-      'Authorization': 'Bearer ' + cfg.key,
-      'Content-Type': 'application/json'
-    };
-    if (method !== 'GET') headers['Prefer'] = 'resolution=merge-duplicates,return=minimal';
-    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-    if (!res.ok) {
-      let txt = '';
-      try { txt = (await res.text()).slice(0, 140); } catch (e) {}
-      throw new Error('HTTP ' + res.status + ' — ' + txt);
+  /* ─────────────────── modale « Synchronisation Temps Réel » ─────────────────── */
+  function syncBannerInfo() {
+    const cfg = emqxCfg();
+    if (!navigator.onLine) return { cls: 'msm-red', ic: '🔴', t: 'Hors-ligne — sauvegarde locale active', d: 'Aucune connexion Internet : chaque ajout, modification ou suppression reste enregistré sur cet appareil et sera propagé automatiquement dès le retour du réseau.' };
+    if (!cfg.url) return { cls: 'msm-grey', ic: '💾', t: 'Aucun canal de synchronisation configuré', d: 'Indiquez le canal de l\'équipe puis enregistrez : tous les téléphones et PC de l\'équipe seront reliés automatiquement en temps réel.' };
+    if (syncState === 'connecting' || syncState === 'testing') return { cls: 'msm-blue', ic: '🔄', t: 'Connexion au canal en cours…', d: 'Établissement de la liaison sécurisée (WSS) avec EMQX Cloud sur le canal « ' + emqxTopic() + ' ».' };
+    if (syncState === 'online') return { cls: 'msm-green', ic: '✅', t: 'Connexion directe ultra-rapide active', d: 'Protocole WebSockets sécurisé (WSS) : tout ajout, modification ou suppression se reflète en moins d\'une seconde sur les autres appareils du canal.' };
+    return { cls: 'msm-amber', ic: '🟠', t: 'Canal configuré — non connecté', d: 'La liaison avec le canal « ' + emqxTopic() + ' » n\'est pas établie pour le moment. Testez la connexion ou vérifiez les paramètres du serveur.' };
+  }
+  function readSyncForm() {
+    const v = (id) => { const e = document.querySelector(id); return e ? (e.value || '').trim() : ''; };
+    return { url: v('#msmUrl'), user: v('#msmUser'), pass: v('#msmPass'), topic: v('#msmChannel') || DEFAULT_TOPIC };
+  }
+  function refreshSyncModal() {
+    const m = document.getElementById('muSyncModal');
+    if (!m) return;
+    const b = syncBannerInfo();
+    const el = document.getElementById('msmBanner');
+    if (el) {
+      el.className = 'msm-banner ' + b.cls;
+      el.innerHTML = '<div class="msm-ic">' + b.ic + '</div><div><div class="msm-t">' + h(b.t) + '</div><div class="msm-d">' + h(b.d) + '</div></div>';
     }
-    if (res.status === 204) return null;
-    try { return await res.json(); } catch (e) { return null; }
+    const st = document.getElementById('msmServerSt');
+    if (st) {
+      const cfg = emqxCfg();
+      let host = '';
+      try { host = cfg.url ? (new URL(cfg.url.replace(/^ws/, 'http'))).host : ''; } catch (e) {}
+      st.textContent = cfg.url ? ('📡 Serveur actif : EMQX Cloud' + (host ? ' — ' + host : '')) : '📡 Serveur : non configuré';
+    }
+  }
+  function closeSyncModal() {
+    const m = document.getElementById('muSyncModal');
+    if (m) m.remove();
+  }
+  function forceSyncAll() {
+    const f = readSyncForm();
+    if (f.url) setEmqxCfg(f);
+    Object.keys(pubLog).forEach(k => { delete pubLog[k]; });
+    dirty = true;
+    syncNow(true);
+    const m = document.getElementById('msmMsg');
+    if (m) m.innerHTML = '📤 Envoi de toutes les données en cours…';
+  }
+  function openSyncModal() {
+    closeSyncModal();
+    const cfg = emqxCfg();
+    const d = document.createElement('div');
+    d.id = 'muSyncModal';
+    d.className = 'mu-overlay';
+    d.innerHTML = `
+      <div class="mu-modal-card" role="dialog" aria-modal="true" aria-label="Synchronisation Temps Réel">
+        <div class="mu-modal-head">
+          <h3>⚡ Synchronisation Temps Réel</h3>
+          <button class="mu-modal-x" id="msmClose" type="button" title="Fermer">✕</button>
+        </div>
+        <div class="mu-modal-body">
+          <div class="msm-banner" id="msmBanner"></div>
+          <label class="msm-lbl" for="msmChannel">Canal de l'équipe</label>
+          <input id="msmChannel" class="mu-inp" spellcheck="false" autocomplete="off" value="${h(cfg.topic || DEFAULT_TOPIC)}">
+          <p class="msm-help">Tous vos téléphones et PC utilisant ce même canal sont automatiquement reliés.</p>
+          <div class="msm-server">
+            <div class="msm-server-st" id="msmServerSt"></div>
+            <div class="msm-actions">
+              <button class="btn pri sm" id="msmTest" type="button">📡 Tester la connexion</button>
+              <button class="btn sm" id="msmForce" type="button">🔄 Forcer l'envoi de toutes mes données</button>
+            </div>
+            <details class="msm-adv">
+              <summary>⚙️ Paramètres du serveur (avancé)</summary>
+              <input id="msmUrl" class="mu-inp" placeholder="URL WSS (ex. wss://xxxx.emqxsl.com:8084/mqtt)" value="${h(cfg.url || '')}">
+              <input id="msmUser" class="mu-inp" placeholder="Utilisateur MQTT" value="${h(cfg.user || '')}">
+              <input id="msmPass" class="mu-inp" placeholder="Mot de passe MQTT" value="${h(cfg.pass || '')}">
+            </details>
+          </div>
+          <div class="msm-msg" id="msmMsg"></div>
+        </div>
+        <div class="mu-modal-foot">
+          <button class="btn sm" id="msmCancel" type="button">Fermer</button>
+          <button class="btn pri sm" id="msmSave" type="button">💾 Enregistrer</button>
+        </div>
+      </div>`;
+    document.body.appendChild(d);
+    d.addEventListener('click', (e) => { if (e.target === d) closeSyncModal(); });
+    document.getElementById('msmClose').onclick = closeSyncModal;
+    document.getElementById('msmCancel').onclick = closeSyncModal;
+    document.getElementById('msmTest').onclick = async () => {
+      const tcfg = readSyncForm();
+      const m = document.getElementById('msmMsg');
+      if (!tcfg.url) { if (m) m.innerHTML = '⚠️ Saisissez l\'URL WSS du serveur EMQX (paramètres avancés).'; return; }
+      if (m) m.innerHTML = '🔄 Test de connexion en cours…';
+      try {
+        await testEmqx(tcfg);
+        if (m) m.innerHTML = '✅ Connexion réussie — canal « ' + h(tcfg.topic) + ' » opérationnel.';
+      } catch (e) {
+        if (m) m.innerHTML = '⛔ Échec : ' + h(String((e && e.message) || e)) + '.';
+      }
+    };
+    document.getElementById('msmForce').onclick = forceSyncAll;
+    document.getElementById('msmSave').onclick = () => {
+      setEmqxCfg(readSyncForm());
+      closeSyncModal();
+      connectEmqx(true);
+      refreshPill();
+      toastMsg('⚡ Canal « ' + emqxTopic() + ' » enregistré — synchronisation temps réel.');
+    };
+    refreshSyncModal();
   }
 
   function ownerName(ownerId) {
@@ -297,97 +413,280 @@
     return u ? (u.full || u.username) : String(ownerId || '');
   }
 
-  async function pushAll(cfg) {
-    const users = ensureUsers().map(u => ({
-      id: u.id,
-      username: u.username,
-      pass_hash: u.pass || '',
-      role: u.role === 'admin' ? 'admin' : 'user',
-      full_name: u.full || '',
-      email: u.email || '',
-      updated_at: new Date(u.updated || u.created || Date.now()).toISOString(),
-      deleted: false
-    }));
-    await rest(cfg, 'POST', 'app_users', users);
-    const rows = (Array.isArray(plist) ? plist : []).map(x => {
-      const d = x.data || {};
-      return {
-        id: x.id,
-        owner_id: x.owner || 'admin',
-        owner_name: ownerName(x.owner),
-        name: x.name || '',
-        statut: (d.info && d.info.statut) || 'En étude',
-        payload: d,
-        updated_at: new Date(x.upd || Date.now()).toISOString(),
-        deleted: false
-      };
-    });
-    if (rows.length) await rest(cfg, 'POST', 'app_affaires', rows);
+  /* ── enveloppe de messages du canal ── */
+  function publishEnvelope(obj) {
+    if (!client || syncState !== 'online') return false;
+    try {
+      const msg = JSON.stringify(Object.assign({ v: 1, from: myClientId(), ts: Date.now() }, obj));
+      if (msg.length > 950000) {
+        toastMsg('⚠️ Message trop volumineux pour le canal (limite ~1 Mo) — allégez les plans joints.');
+        return false;
+      }
+      client.publish(emqxTopic(), msg, { qos: 1 });
+      return true;
+    } catch (e) { return false; }
   }
 
-  async function pullAll(cfg) {
-    const meta = loadJ(K_META, {});
-    const since = meta.lastPull || '1970-01-01T00:00:00Z';
-    const qSince = '?select=*&updated_at=gt.' + encodeURIComponent(since);
-    // comptes distants → fusion locale (connexion possible depuis un autre PC)
-    const remoteUsers = await rest(cfg, 'GET', 'app_users', null, qSince);
-    if (Array.isArray(remoteUsers) && remoteUsers.length) {
-      let users = ensureUsers();
-      remoteUsers.forEach(ru => {
-        if (!ru || !ru.id) return;
-        const ts = Date.parse(ru.updated_at) || 0;
-        const ex = users.find(u => u.id === ru.id);
-        if (ru.deleted) { users = users.filter(u => u.id !== ru.id); return; }
-        if (!ex) {
-          users.push({ id: ru.id, username: ru.username || ru.id, pass: ru.pass_hash || '', role: ru.role === 'admin' ? 'admin' : 'user', full: ru.full_name || '', email: ru.email || '', created: ts || Date.now(), updated: ts || Date.now() });
-        } else if (ts >= (ex.updated || ex.created || 0)) {
-          if (ru.username) ex.username = ru.username;
-          if (ru.pass_hash) ex.pass = ru.pass_hash;
-          ex.role = ru.role === 'admin' ? 'admin' : 'user';
-          ex.full = ru.full_name || ex.full;
-          if (ru.email !== undefined) ex.email = ru.email || ex.email;
-          ex.updated = ts || Date.now();
+  function affaireRow(item) {
+    const d = item.data || {};
+    return {
+      id: item.id,
+      owner_id: item.owner || 'admin',
+      owner_name: ownerName(item.owner),
+      name: item.name || '',
+      statut: (d.info && d.info.statut) || 'En étude',
+      payload: d,
+      updated_at: new Date(item.upd || Date.now()).toISOString(),
+      deleted: false
+    };
+  }
+  function cacheRow(r) {
+    try {
+      const cache = loadJ(K_CACHE, { rows: {} }) || { rows: {} };
+      if (!cache.rows) cache.rows = {};
+      if (r.deleted) delete cache.rows[r.id]; else cache.rows[r.id] = r;
+      saveJ(K_CACHE, cache);
+    } catch (e) {}
+  }
+  function exportUsers() {
+    return ensureUsers().map(u => ({
+      id: u.id, username: u.username, pass: u.pass || '', role: u.role === 'admin' ? 'admin' : 'user',
+      full: u.full || '', email: u.email || '', created: u.created || Date.now(), updated: u.updated || u.created || Date.now()
+    }));
+  }
+
+  /* ── publication des changements locaux (diff anti-écho) ── */
+  function publishPending() {
+    if (!client || syncState !== 'online') return;
+    (Array.isArray(plist) ? plist : []).forEach(item => {
+      if (!item || !item.id) return;
+      const upd = item.upd || 0;
+      if (pubLog[item.id] !== upd) {
+        const row = affaireRow(item);
+        if (publishEnvelope({ kind: 'affaire', item: row })) {
+          pubLog[item.id] = upd;
+          cacheRow(row);
         }
-      });
-      saveJ(K_USERS, users);
-    }
-    // affaires distantes → cache (consolidation admin) + fusion des siennes
-    const remote = await rest(cfg, 'GET', 'app_affaires', null, qSince);
-    const cache = loadJ(K_CACHE, { rows: {} }) || { rows: {} };
-    if (!cache.rows) cache.rows = {};
-    (Array.isArray(remote) ? remote : []).forEach(r => { if (r && r.id) cache.rows[r.id] = r; });
-    saveJ(K_CACHE, cache);
-    const me = currentUserId();
-    let changed = false;
-    (Array.isArray(remote) ? remote : []).forEach(r => {
-      if (!r || !r.id) return;
-      const idx = plist.findIndex(x => x.id === r.id);
-      const own = me && r.owner_id === me;
-      if (r.deleted) {
-        if (idx >= 0 && (own || isAdmin())) { plist.splice(idx, 1); changed = true; }
-        return;
       }
-      if (!own && !isAdmin()) return;
-      const localTs = idx >= 0 ? (plist[idx].upd || 0) : -1;
-      const remoteTs = Date.parse(r.updated_at) || 0;
-      if (remoteTs > localTs && r.payload) {
-        const item = { id: r.id, name: r.name || r.payload.name || '', upd: remoteTs, owner: r.owner_id || 'admin', data: r.payload };
-        if (idx >= 0) plist[idx] = item; else plist.push(item);
+    });
+    (loadJ(K_RM, []) || []).forEach(r => {
+      const key = 'rm:' + r.id;
+      if (pubLog[key] !== r.upd) {
+        if (publishEnvelope({ kind: 'del', id: r.id, upd: r.upd })) pubLog[key] = r.upd;
+      }
+    });
+    const usig = JSON.stringify(exportUsers().map(u => [u.id, u.updated])) + '|' + JSON.stringify(loadJ(K_RM_USERS, []) || []);
+    if (pubLog.__users !== usig) {
+      if (publishEnvelope({ kind: 'users', users: exportUsers(), removed: loadJ(K_RM_USERS, []) || [] })) pubLog.__users = usig;
+    }
+  }
+
+  /* ── réception : fusion temps réel (dernière modification gagne) ── */
+  function persistMerged() {
+    try { if (typeof saveStorage === 'function') saveStorage(); } catch (e) {}
+  }
+  function mergeAffaire(r) {
+    if (!r || !r.id) return;
+    const remoteTs = Date.parse(r.updated_at) || 0;
+    pubLog[r.id] = Math.max(pubLog[r.id] || 0, remoteTs);
+    cacheRow(r);
+    const idx = plist.findIndex(x => x.id === r.id);
+    const localTs = idx >= 0 ? (plist[idx].upd || 0) : -1;
+    if (r.deleted) {
+      if (idx >= 0) { plist.splice(idx, 1); persistMerged(); }
+      return;
+    }
+    const me = currentUserId();
+    const own = me && r.owner_id === me;
+    if (!own && !isAdmin()) return;                 // cloisonnement conservé sur chaque appareil
+    if (remoteTs > localTs && r.payload) {
+      const item = { id: r.id, name: r.name || r.payload.name || '', upd: remoteTs, owner: r.owner_id || 'admin', data: r.payload };
+      if (idx >= 0) plist[idx] = item; else plist.push(item);
+      try { if (typeof sortPlistByOrder === 'function') sortPlistByOrder(); } catch (e) {}
+      persistMerged();
+    }
+  }
+  function mergeDel(id, upd) {
+    pubLog['rm:' + id] = Math.max(pubLog['rm:' + id] || 0, upd || Date.now());
+    const idx = plist.findIndex(x => x.id === id);
+    if (idx >= 0) { plist.splice(idx, 1); persistMerged(); }
+    cacheRow({ id, deleted: true });
+  }
+  function mergeUsers(remote, removed) {
+    let list = ensureUsers();
+    let changed = false;
+    (removed || []).forEach(id => {
+      const i = list.findIndex(u => u.id === id);
+      if (i >= 0) { list.splice(i, 1); changed = true; }
+    });
+    (remote || []).forEach(ru => {
+      if (!ru || !ru.id) return;
+      const ts = Date.parse(ru.updated) || 0;
+      pubLog['u:' + ru.id] = Math.max(pubLog['u:' + ru.id] || 0, ts);
+      const ex = list.find(u => u.id === ru.id);
+      if (!ex) {
+        list.push({ id: ru.id, username: ru.username || ru.id, pass: ru.pass || '', role: ru.role === 'admin' ? 'admin' : 'user', full: ru.full || '', email: ru.email || '', created: ts || Date.now(), updated: ts || Date.now() });
+        changed = true;
+      } else if (ts >= (ex.updated || ex.created || 0)) {
+        if (ru.username) ex.username = ru.username;
+        if (ru.pass) ex.pass = ru.pass;
+        ex.role = ru.role === 'admin' ? 'admin' : 'user';
+        ex.full = ru.full || ex.full;
+        if (ru.email !== undefined) ex.email = ru.email || ex.email;
+        ex.updated = ts || Date.now();
         changed = true;
       }
     });
-    if (changed) {
-      try { if (typeof sortPlistByOrder === 'function') sortPlistByOrder(); } catch (e) {}
-      try { if (typeof saveStorage === 'function') saveStorage(); } catch (e) {}
-      try { if (typeof render === 'function') render(); } catch (e) {}
+    if (changed) saveJ(K_USERS, list);
+    return changed;
+  }
+
+  function onMessage(payload) {
+    let m = null;
+    try { m = JSON.parse(payload && payload.toString ? payload.toString() : String(payload)); } catch (e) { return; }
+    if (!m || m.v !== 1) return;
+    if (m.from === myClientId()) return;             // ignorer son propre écho
+    applyingRemote = true;
+    let changed = false;
+    try {
+      if (m.kind === 'hello') {
+        // un appareil vient de se connecter : lui envoyer notre état (rattrapage)
+        publishPending();
+        publishEnvelope({ kind: 'users', users: exportUsers(), removed: loadJ(K_RM_USERS, []) || [] });
+      } else if (m.kind === 'affaire') {
+        mergeAffaire(m.item);
+        changed = true;
+      } else if (m.kind === 'del' && m.id) {
+        mergeDel(m.id, m.upd || Date.now());
+        changed = true;
+      } else if (m.kind === 'users') {
+        changed = mergeUsers(m.users, m.removed || []);
+      }
+    } finally {
+      applyingRemote = false;
+    }
+    lastSyncTs = Date.now();
+    saveJ(K_META, { lastSync: lastSyncTs });
+    refreshPill();
+    if (changed) maybeRerender();
+  }
+
+  function maybeRerender() {
+    const busy = (function () {
+      const a = document.activeElement;
+      return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
+    })();
+    if (!busy) {
+      try {
+        // rafraîchir l'affaire active si une version plus récente est arrivée
+        if (window.P && P && P.id) {
+          const it = plist.find(x => x.id === P.id);
+          if (it && it.data && (it.upd || 0) > (P.upd || 0)) { P = JSON.parse(JSON.stringify(it.data)); P.upd = it.upd; }
+        }
+        if (typeof render === 'function') render();
+      } catch (e) {}
+    } else {
+      toastMsg('🔄 Données mises à jour en temps réel (rechargez l\'écran pour les voir).');
     }
   }
 
-  async function syncNow(manual) {
-    const cfg = cloudCfg();
-    if (!cfg.url || !cfg.key) {
+  /* ── connexion / déconnexion au canal ── */
+  function disconnectEmqx() {
+    try { if (client) client.end(true); } catch (e) {}
+    client = null;
+    syncState = 'off';
+    refreshPill();
+  }
+  function connectEmqx(manual) {
+    const cfg = emqxCfg();
+    if (!cfg.url) {
+      syncState = 'off';
       refreshPill();
-      if (manual) toastMsg('⚙️ Configurez d\'abord l\'URL et la clé (Anon Key) Supabase dans « Administration & Consolidation ».');
+      if (manual) toastMsg('⚙️ Configurez d\'abord le canal dans « Synchronisation Temps Réel » (cliquez sur la pastille).');
+      return false;
+    }
+    if (typeof mqtt === 'undefined') {
+      if (manual) toastMsg('⚠️ Librairie MQTT absente (assets/js/vendor/mqtt.min.js).');
+      return false;
+    }
+    try { if (client) client.end(true); } catch (e) {}
+    client = null;
+    syncState = 'connecting';
+    refreshPill();
+    try {
+      client = mqtt.connect(cfg.url, {
+        clientId: myClientId(),
+        username: cfg.user || undefined,
+        password: cfg.pass || undefined,
+        clean: true,
+        reconnectPeriod: 4000,
+        connectTimeout: 8000,
+        keepalive: 30,
+        resubscribe: true
+      });
+    } catch (e) {
+      syncState = 'local';
+      refreshPill();
+      if (manual) toastMsg('⛔ Connexion EMQX impossible : ' + ((e && e.message) || e));
+      return false;
+    }
+    client.on('connect', () => {
+      syncState = 'online';
+      lastSyncTs = Date.now();
+      saveJ(K_META, { lastSync: lastSyncTs });
+      refreshPill();
+      try { client.subscribe(emqxTopic(), { qos: 1 }); } catch (e) {}
+      publishEnvelope({ kind: 'hello' });   // se présenter → les autres appareils envoient leur état
+      publishPending();                     // pousser nos changements locaux
+      dirty = false;
+      if (manual) {
+        toastMsg('✅ Connecté au canal « ' + emqxTopic() + ' » — synchronisation temps réel active.');
+        manual = false;
+      }
+    });
+    client.on('message', (topic, payload) => { try { onMessage(payload); } catch (e) {} });
+    client.on('close', () => {
+      if (syncState === 'online' || syncState === 'connecting') { syncState = 'local'; refreshPill(); }
+    });
+    client.on('error', (err) => {
+      syncState = 'local';
+      refreshPill();
+      if (manual) { toastMsg('⛔ Échec de la connexion EMQX : ' + ((err && err.message) || err)); manual = false; }
+    });
+    return true;
+  }
+
+  function testEmqx(cfg) {
+    return new Promise((resolve, reject) => {
+      if (typeof mqtt === 'undefined') { reject(new Error('librairie MQTT absente')); return; }
+      let done = false;
+      let c = null;
+      const finish = (ok, err) => {
+        if (done) return;
+        done = true;
+        try { if (c) c.end(true); } catch (e) {}
+        if (ok) resolve(); else reject(err || new Error('connexion refusée'));
+      };
+      try {
+        c = mqtt.connect(cfg.url, {
+          clientId: (cfg.clientId || 'ttamtbt') + '-test-' + Math.random().toString(36).slice(2, 6),
+          username: cfg.user || undefined,
+          password: cfg.pass || undefined,
+          clean: true, reconnectPeriod: 0, connectTimeout: 3500, keepalive: 20
+        });
+      } catch (e) { finish(false, e); return; }
+      c.on('connect', () => finish(true));
+      c.on('error', (e) => finish(false, e));
+      c.on('close', () => finish(false, new Error('connexion fermée — vérifiez l\'URL WSS et les identifiants')));
+      setTimeout(() => finish(false, new Error('délai dépassé — vérifiez l\'URL WSS et les identifiants')), 4500);
+    });
+  }
+
+  function syncNow(manual) {
+    const cfg = emqxCfg();
+    if (!cfg.url) {
+      refreshPill();
+      if (manual) toastMsg('⚙️ Configurez d\'abord le canal EMQX dans « Administration & Consolidation ».');
       return false;
     }
     if (!navigator.onLine) {
@@ -395,33 +694,48 @@
       if (manual) toastMsg('🔴 Hors-ligne : vos données restent sauvegardées localement.');
       return false;
     }
-    syncState = 'syncing';
-    refreshPill();
-    try {
-      await pushAll(cfg);
-      await pullAll(cfg);
-      lastSyncTs = Date.now();
-      dirty = false;
-      saveJ(K_META, { lastPull: new Date(lastSyncTs - 120000).toISOString(), lastSync: lastSyncTs });
-      syncState = 'synced';
-      refreshPill();
-      if (manual) toastMsg('✅ Synchronisation Cloud terminée.');
+    if (!client || syncState !== 'online') {
+      connectEmqx(!!manual);
       return true;
-    } catch (e) {
-      syncState = 'local';
-      refreshPill();
-      if (manual) toastMsg('⚠️ Échec de la synchronisation : ' + ((e && e.message) || e));
-      return false;
     }
+    publishEnvelope({ kind: 'hello' });   // demander l'état des autres appareils (rattrapage)
+    publishPending();
+    lastSyncTs = Date.now();
+    saveJ(K_META, { lastSync: lastSyncTs });
+    dirty = false;
+    refreshPill();
+    if (manual) toastMsg('✅ Synchronisation temps réel active sur le canal « ' + emqxTopic() + ' ».');
+    return true;
   }
 
   function markDirty() {
+    if (applyingRemote) return;
     dirty = true;
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
-      if (dirty && navigator.onLine && cloudCfg().url) syncNow(false);
-    }, 8000);
+      dirty = false;
+      if (!emqxCfg().url || !navigator.onLine) return;
+      if (!client || syncState !== 'online') { connectEmqx(false); return; }
+      publishPending();
+    }, 900);
     refreshPill();
+  }
+
+  /* ── tombstones : suppressions synchronisées ── */
+  function noteDeleted(id) {
+    if (!id) return;
+    const rm = loadJ(K_RM, []) || [];
+    rm.push({ id, upd: Date.now() });
+    saveJ(K_RM, rm.slice(-500));
+    cacheRow({ id, deleted: true });
+    dirty = true;
+    markDirty();
+  }
+  function noteRemovedUser(id) {
+    if (!id) return;
+    const rm = loadJ(K_RM_USERS, []) || [];
+    if (rm.indexOf(id) < 0) { rm.push(id); saveJ(K_RM_USERS, rm.slice(-200)); }
+    markDirty();
   }
 
   /* ─────────────────── statistiques d'affaire (consolidation) ─────────────────── */
@@ -530,51 +844,7 @@
   }
 
   /* ═══════════════════ PANNEAU ADMINISTRATION & CONSOLIDATION ═══════════════════ */
-  const SQL_SCRIPT = [
-    '-- ═══════════════════════════════════════════════════════════════',
-    '-- ÉTUDES LIGNES MT-BT · Script SQL Supabase (à exécuter UNE FOIS',
-    '-- dans l\'éditeur SQL de votre projet Supabase)',
-    '-- ═══════════════════════════════════════════════════════════════',
-    '',
-    'create table if not exists public.app_users (',
-    '  id text primary key,',
-    '  username text unique not null,',
-    '  pass_hash text not null default \'\',',
-    '  role text not null default \'user\',',
-    '  full_name text not null default \'\',',
-    '  email text not null default \'\',',
-    '  updated_at timestamptz not null default now(),',
-    '  deleted boolean not null default false',
-    ');',
-    '',
-    'create table if not exists public.app_affaires (',
-    '  id text primary key,',
-    '  owner_id text not null default \'\',',
-    '  owner_name text not null default \'\',',
-    '  name text not null default \'\',',
-    '  statut text not null default \'En étude\',',
-    '  payload jsonb,',
-    '  updated_at timestamptz not null default now(),',
-    '  deleted boolean not null default false',
-    ');',
-    '',
-    '-- colonne email (récupération du mot de passe) — idempotent',
-    'alter table public.app_users add column if not exists email text not null default \'\';',
 
-    'create index if not exists app_affaires_owner_idx on public.app_affaires (owner_id);',
-    'create index if not exists app_affaires_updated_idx on public.app_affaires (updated_at);',
-    '',
-    'alter table public.app_users enable row level security;',
-    'alter table public.app_affaires enable row level security;',
-    '',
-    'drop policy if exists "app_users_anon" on public.app_users;',
-    'create policy "app_users_anon" on public.app_users',
-    '  for all to anon using (true) with check (true);',
-    '',
-    'drop policy if exists "app_affaires_anon" on public.app_affaires;',
-    'create policy "app_affaires_anon" on public.app_affaires',
-    '  for all to anon using (true) with check (true);'
-  ].join('\n');
 
   let admEdit = null; // { uid, mode: 'name'|'pass'|'role' }
   let admFilter = { user: '', statut: '', from: '', to: '' };
@@ -587,7 +857,7 @@
     }
     const users = ensureUsers();
     const me = currentUser();
-    const cfg = cloudCfg();
+    const cfg = emqxCfg();
     const meta = loadJ(K_META, {});
 
     // ── lignes de consolidation (filtrées) ──
@@ -687,21 +957,12 @@
       </div>
 
       <div class="adm-card">
-        <h4 class="adm-h2">☁️ Configuration de la synchronisation Cloud (Supabase)</h4>
+        <h4 class="adm-h2">⚡ Synchronisation temps réel — EMQX Cloud (WSS)</h4>
         <div class="adm-newuser">
-          <input id="admCloudUrl" class="mu-inp" style="width:330px" placeholder="URL Supabase (ex. https://xxxx.supabase.co)" value="${h(cfg.url || '')}">
-          <input id="admCloudKey" class="mu-inp" style="width:330px" placeholder="Clé API (anon / public)" value="${h(cfg.key || '')}">
-          <button class="btn pri sm" id="admCloudSave">💾 Enregistrer la configuration</button>
-          <button class="btn sm" id="admCloudTest">🔌 Tester la connexion</button>
-          <button class="btn ok sm" id="admCloudSync">🔄 Synchroniser maintenant</button>
-          <span id="admCloudMsg" class="adm-msg"></span>
+          <button class="btn pri sm" id="admSyncOpen">⚙️ Synchronisation Temps Réel</button>
+          <span id="admSyncSt" class="adm-msg">${pillInfo().html}</span>
         </div>
-        <p class="note" style="margin:6px 2px">Dernière synchronisation : <b>${meta.lastSync ? new Date(meta.lastSync).toLocaleString('fr-FR') : 'jamais'}</b> · Hors-ligne, l'application continue de fonctionner et sauvegarde tout dans le LocalStorage.</p>
-        <div style="margin-top:8px">
-          <b style="font-size:12.5px">📜 Script SQL à exécuter dans Supabase (SQL Editor) :</b>
-          <button class="btn sm" id="admSqlCopy" style="margin-left:8px">📋 Copier le script SQL</button>
-          <textarea id="admSql" class="adm-sql" readonly>${h(SQL_SCRIPT)}</textarea>
-        </div>
+        <p class="note" style="margin:6px 2px">Canal actuel : <b>${h(cfg.topic || DEFAULT_TOPIC)}</b> · Identifiant appareil : <b>${h(myClientId())}</b> · Dernière synchro : <b>${meta.lastSync ? new Date(meta.lastSync).toLocaleString('fr-FR') : 'jamais'}</b>. La configuration (canal + serveur) se règle dans la fenêtre « Synchronisation Temps Réel » — également accessible en cliquant sur la pastille d'état en haut. Hors-ligne, tout reste sauvegardé localement (LocalStorage).</p>
       </div>
 
       <div class="adm-card">
@@ -752,7 +1013,7 @@
             </tr>
           </tbody>
         </table></div>
-        <p class="note" style="margin:6px 2px">La consolidation regroupe les affaires locales de ce PC et les affaires synchronisées dans le Cloud (colonne MAJ = dernière modification). Export Excel/CSV disponible.</p>
+        <p class="note" style="margin:6px 2px">La consolidation regroupe les affaires locales de ce PC et les affaires synchronisées via le canal EMQX (colonne MAJ = dernière modification). Export Excel/CSV disponible.</p>
       </div>
     </div>`;
 
@@ -813,6 +1074,7 @@
             const idx = list.findIndex(x => x.id === uid);
             if (idx >= 0) list.splice(idx, 1);
             saveJ(K_USERS, list);
+            noteRemovedUser(uid);
             markDirty();
             toastMsg('🗑️ Compte supprimé.');
             window.paneAdmin(el);
@@ -863,47 +1125,8 @@
       };
     }
 
-    // cloud
-    if (q('#admCloudSave')) {
-      q('#admCloudSave').onclick = () => {
-        setCloudCfg({ url: (q('#admCloudUrl').value || '').trim(), key: (q('#admCloudKey').value || '').trim() });
-        msg('#admCloudMsg', '✅ Configuration Cloud enregistrée.', true);
-        toastMsg('☁️ Configuration Supabase enregistrée.');
-      };
-    }
-    if (q('#admCloudTest')) {
-      q('#admCloudTest').onclick = async () => {
-        const cfg2 = { url: (q('#admCloudUrl').value || '').trim(), key: (q('#admCloudKey').value || '').trim() };
-        if (!cfg2.url || !cfg2.key) { msg('#admCloudMsg', '⚠️ Saisissez l\'URL et la clé.', false); return; }
-        msg('#admCloudMsg', '🔄 Test en cours...', true);
-        try {
-          await rest(cfg2, 'GET', 'app_affaires', null, '?select=id&limit=1');
-          msg('#admCloudMsg', '✅ Connexion Supabase réussie.', true);
-        } catch (e) {
-          msg('#admCloudMsg', '⛔ Échec : ' + ((e && e.message) || e) + ' — vérifiez l\'URL, la clé et le script SQL.', false);
-        }
-      };
-    }
-    if (q('#admCloudSync')) {
-      q('#admCloudSync').onclick = async () => {
-        setCloudCfg({ url: (q('#admCloudUrl').value || '').trim(), key: (q('#admCloudKey').value || '').trim() });
-        await syncNow(true);
-        window.paneAdmin(el);
-      };
-    }
-    if (q('#admSqlCopy')) {
-      q('#admSqlCopy').onclick = async () => {
-        const ta = q('#admSql');
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(SQL_SCRIPT);
-          else { ta.select(); document.execCommand('copy'); }
-          toastMsg('📋 Script SQL copié.');
-        } catch (e) {
-          ta.select();
-          toastMsg('📋 Script sélectionné — copiez-le avec Ctrl+C.');
-        }
-      };
-    }
+    // synchronisation temps réel (modale)
+    if (q('#admSyncOpen')) q('#admSyncOpen').onclick = () => openSyncModal();
 
     // filtres consolidation
     const updFilter = () => {
@@ -947,12 +1170,13 @@
     });
     window.addEventListener('online', () => {
       refreshPill();
-      if (cloudCfg().url) syncNow(false);
+      if (emqxCfg().url) connectEmqx(false);
     });
     window.addEventListener('offline', () => { refreshPill(); });
     // contrôle périodique : synchronisation dès qu'une modification est en attente
     setInterval(() => {
-      if (dirty && navigator.onLine && cloudCfg().url && syncState !== 'syncing') syncNow(false);
+      const c0 = emqxCfg();
+      if (c0.url && navigator.onLine && (!client || syncState !== 'online') && syncState !== 'connecting') connectEmqx(false);
       refreshPill();
     }, 45000);
   }
@@ -976,6 +1200,7 @@
       showLogin();
     }
     refreshPill();
+    if (emqxCfg().url && navigator.onLine) setTimeout(() => { try { connectEmqx(false); } catch (e) {} }, 500);
   }
 
   /* ─────────────────────────── exports internes ─────────────────────────── */
@@ -996,7 +1221,14 @@
     syncNow,
     refreshPill,
     consolidationRows,
-    affaireStats
+    affaireStats,
+    emqxCfg,
+    connectEmqx,
+    testEmqx,
+    noteDeleted,
+    noteRemovedUser,
+    openSyncModal,
+    closeSyncModal
   };
   window.muTopUserHtml = topUserHtml;
 })();
