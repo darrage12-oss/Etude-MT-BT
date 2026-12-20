@@ -5,8 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Études Lignes MT-BT PRO — SRM Tanger-Tétouan-Al Hoceima · Direction Provinciale d'Ouezzane. Système professionnel d'études et chiffrage des réseaux MT/BT.">
 <title>Études Lignes MT-BT PRO · SRM-TTA Direction Provinciale d'Ouezzane · A. DARRAGE</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#284265">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Études MT·BT">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="assets/css/main.css">
+<link rel="stylesheet" href="assets/css/main.css?v=20261220c">
 </head>
 <body>
 
@@ -60,6 +69,9 @@
         <span>📥</span> Importer (.json)
       </button>
       <input type="file" id="impF" accept=".json,application/json" hidden>
+      <button type="button" class="ux-more-item" id="cleanLocalBtn" title="Supprimer les fichiers de mise à jour et données locales inutiles">
+        <span>🧹</span> Nettoyer les données locales
+      </button>
       <div class="ux-more-sep"></div>
       <span style="display:block;padding:6px 8px;font-size:10px;font-weight:600;color:#475569">🎨 Design System : <b style="color:#2b3b57">Navy BTP</b> — maquette de référence</span>
     </div>
@@ -91,8 +103,9 @@
 <script src="assets/js/vendor/html2canvas.min.js"></script>
 <script src="assets/js/vendor/jspdf.umd.min.js"></script>
 <script src="assets/js/vendor/pdf.min.js"></script>
-<script src="assets/js/multiuser.js"></script>
-<script src="assets/js/pv.js"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/vendor/mqtt.min.js"></script>
+<script src="assets/js/multiuser.js?v=20261220c"></script>
+<script src="assets/js/pv.js?v=20261220c"></script>
+<script src="assets/js/app.js?v=20261220c"></script>
 </body>
 </html>
