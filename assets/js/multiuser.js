@@ -11,6 +11,7 @@
   'use strict';
 
   const K_USERS = 'srm_users_v1';
+  const K_CLOISON = 'srm_cloison_v1'; // 'on' = filtre automatique par utilisateur (défaut), 'off' = désactivé par l'admin
   const K_SESSION = 'srm_session_v1';
   const K_CACHE = 'srm_cloud_cache_v1';
   const K_META = 'srm_sync_meta_v1';
@@ -82,12 +83,14 @@
     return u ? (u.full || u.username) : 'A. DARRAGE';
   }
   function isAdmin() { const u = currentUser(); return !!u && u.role === 'admin'; }
+  function cloisonEnabled() { try { return loadJ(K_CLOISON, 'on') !== 'off'; } catch (e) { return true; } }
+  function setCloison(on) { saveJ(K_CLOISON, on ? 'on' : 'off'); }
 
   /* ─────────────────── cloisonnement des affaires ─────────────────── */
   function filterPlist(list) {
     const arr = Array.isArray(list) ? list : [];
     const u = currentUser();
-    if (!u || u.role === 'admin') return arr.slice();
+    if (!u || u.role === 'admin' || !cloisonEnabled()) return arr.slice();
     return arr.filter(x => (x.owner || 'admin') === u.id);
   }
 
@@ -922,6 +925,15 @@
       </div>
 
       <div class="adm-card">
+        <h4 class="adm-h2">🔒 Filtrage des affaires par utilisateur</h4>
+        <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700">
+          <input type="checkbox" id="admCloisonChk" ${cloisonEnabled() ? 'checked' : ''}>
+          Filtrer automatiquement la vue par utilisateur (chaque compte ne voit que ses affaires)
+        </label>
+        <p class="note" style="margin:6px 0 0">Décochez pour <b>désactiver ce filtre</b> : tous les comptes verront, ouvriront et importeront toutes les affaires sans restriction de droits.</p>
+      </div>
+
+      <div class="adm-card">
         <h4 class="adm-h2">👥 Gestion des utilisateurs</h4>
         <div class="adm-newuser">
           <input id="admNewUser" class="mu-inp" placeholder="Nom d'utilisateur" style="width:170px">
@@ -1028,6 +1040,11 @@
     </div>`;
 
     /* ── câblage ── */
+    const cloChk = el.querySelector('#admCloisonChk');
+    if (cloChk) cloChk.onchange = () => {
+      setCloison(cloChk.checked);
+      toast(cloChk.checked ? '🔒 Filtrage par utilisateur activé' : '🌐 Filtrage par utilisateur désactivé : toutes les affaires sont visibles pour tous');
+    };
     const q = (s) => el.querySelector(s);
     const msg = (id, t, ok) => {
       const e = q(id);
@@ -1220,6 +1237,8 @@
     currentUserId,
     currentUserName,
     isAdmin,
+    cloisonEnabled,
+    setCloison,
     filterPlist,
     topUserHtml,
     applyChrome,

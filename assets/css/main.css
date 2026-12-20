@@ -4818,3 +4818,702 @@ html[data-theme="navy-btp"] .carnet-th-vert.is-synth {
   background: #fff !important;
   color: #000 !important;
 }
+
+/* ═══ DARK MODE — correctifs couleurs générés depuis la couche navy-btp (tâche 6f) ═══ */
+html[data-theme="navy-btp"][data-dark="1"] .btn.pri {
+  background: var(--brand) !important
+  border-color: var(--brand) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pill {
+  background: #1c2d42 !important
+  color: var(--ink) !important
+  border: 1px solid var(--line) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pill.green {
+  background: #174428 !important
+  color: #caecd8 !important
+  border-color: #224d30 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pill.gold {
+  background: #3f3718 !important
+  color: #efe4c8 !important
+  border-color: #4d441d !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* ---- Sidebar gauche fixe (style maquette : navy, items icône + libellé) ---- */
+ .pro-sidebar {
+  left: 0 !important
+  right: auto !important
+  background: linear-gradient(180deg, #2b3b57 0%, #243247 100%) !important
+  border-left: none !important
+  border-right: 2px solid #1d2a40 !important
+  box-shadow: 4px 0 18px rgba(20, 30, 48, .28) !important
+  color: #e6ecf5 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-title {
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-title span {
+  color: #d5dbe5 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-badge-ver {
+  background: rgba(255,255,255,.14) !important
+  color: #ece3cd !important
+  border-color: rgba(255,255,255,.28) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-sub,  .side-author {
+  color: #b7c4d8 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-author b {
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-sec {
+  color: #d5dbe5 !important
+  border-top: 1px solid rgba(255,255,255,.16) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-aff-sel {
+  background: rgba(255,255,255,.1) !important
+  color: #ffffff !important
+  border-color: rgba(255,255,255,.3) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-aff-sel option {
+  color: #d1d9e6 !important
+  background: #16212e !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-top-btn {
+  background: rgba(255,255,255,.1) !important
+  color: #ffffff !important
+  border: 1px solid rgba(255,255,255,.3) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-top-btn.gold {
+  background: var(--topbar-accent) !important
+  color: #d1d9e6 !important
+  border-color: var(--topbar-accent) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .ux-more-menu > summary {
+  background: rgba(255,255,255,.1) !important
+  color: #ffffff !important
+  border-color: rgba(255,255,255,.3) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab {
+  background: transparent !important
+  color: #c9d5e6 !important
+  border-color: transparent !important
+  padding: 8px 9px !important
+  font-size: 12px !important
+  gap: 9px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab:hover {
+  background: rgba(255,255,255,.1) !important
+  color: #ffffff !important
+  border-color: rgba(255,255,255,.18) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab.on {
+  background: #16212e !important
+  color: var(--brand-dark) !important
+  border-color: #3a4d68 !important
+  box-shadow: 0 4px 12px rgba(0,0,0,.22) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .wf-step-dot {
+  background: rgba(255,255,255,.16) !important
+  color: #c9d5e6 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab.on .wf-step-dot {
+  background: var(--brand) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .ux-tab-badge {
+  background: rgba(255,255,255,.18) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab.on .ux-tab-badge {
+  background: var(--brand) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-arrows .btn {
+  background: rgba(255,255,255,.1) !important
+  color: #ffffff !important
+  border-color: rgba(255,255,255,.3) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-arrows .btn.pri {
+  background: var(--topbar-accent) !important
+  color: #d1d9e6 !important
+  border-color: var(--topbar-accent) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-progress .wf-progress-fill {
+  background: linear-gradient(90deg, var(--topbar-accent), #133a23) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-foot {
+  color: #d5dbe5 !important
+  border-top: 1px solid rgba(255,255,255,.16) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-foot b {
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-agent-box,
+ .acc-title-box,
+ .acc-date-box {
+  background: #16212e !important
+  border: 1px solid var(--line) !important
+  box-shadow: var(--shadow-sm) !important
+  border-radius: 8px !important
+  padding: 8px 12px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-group-panel {
+  background: #16212e !important
+  border: 1px solid var(--line) !important
+  outline: none !important
+  box-shadow: var(--shadow-sm) !important
+  border-radius: 8px !important
+  padding: 10px 12px !important
+  margin-bottom: 0 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* =====================================================================================
+   DESIGN SYSTEM « image-1 » — identité visuelle exacte de la maquette
+   (navy #284265 · fond #f2f6f9 · boutons bleu marine · pastilles vert/jaune · tables #d4dce9)
+   + BOUTONS D'ACTION FIXÉS EN HAUT (Piquetage & Feuille de Récolement)
+   ===================================================================================== */ {
+  --brand: #2c4368 !important
+  --brand-light: #35507c !important
+  --brand-dark: #1f3352 !important
+  --topbar-bg: #284265 !important
+  --topbar-accent: #35507c !important
+  --bg: #f2f6f9 !important
+  --ink: #22304a !important
+  --muted: #5c6b82 !important
+  --line: #d6dee9 !important
+  --line2: #e4eaf1 !important
+  --head: #d4dce9 !important
+  --input: #ffffff !important
+  --ok: #43b25f !important
+  --bad: #c94b4b !important
+  --gold: #e6c14b !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* --- Fond général & chrome --- */
+ body {
+  background: #1c3243 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .app {
+  background: #1c3243 !important
+  --app-zoom: 0.85 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* --- Sidebar : rail marine comme la maquette --- */
+ .pro-sidebar {
+  background: linear-gradient(180deg, #29436d 0%, #223a5e 100%) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .side-title {
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .side-title span {
+  color: #d6dce4 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .side-sub,
+ .pro-sidebar .side-author {
+  color: #b9c8dd !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .side-sec {
+  color: #d4d9e0 !important
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-badge-ver {
+  background: rgba(255, 255, 255, 0.12) !important
+  color: #dce6f3 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab {
+  background: transparent !important
+  border: 1px solid transparent !important
+  color: #e6edf7 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-tabs .tab.on {
+  background: #16212e !important
+  color: #cfd8e8 !important
+  border-color: #3a4d68 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .side-foot,  .side-foot * {
+  color: #d4d9e0 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* --- Boutons : pastilles marine comme « Ajouter une Prestation + » --- */
+ .btn {
+  border-radius: 8px !important
+  border: 1px solid var(--line) !important
+  background: #16212e !important
+  color: var(--ink) !important
+  font-weight: 700 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .btn.pri,
+ .btn.ok {
+  background: #2c4368 !important
+  border-color: #2c4368 !important
+  color: #ffffff !important
+  border-radius: 8px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .btn.pri:hover:not(:disabled),
+ .btn.ok:hover:not(:disabled) {
+  background: #35507c !important
+  border-color: #35507c !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .btn.del {
+  background: #16212e !important
+  border-color: #4f2323 !important
+  color: #dfc6c6 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .sidebar .btn.pri,
+ .pro-sidebar .btn.pri {
+  background: #2c4368 !important
+  border-color: #4c6895 !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pill.green,  .pill.ok {
+  background: #113219 !important
+  color: #ffffff !important
+  border: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pill.gold,  .pill.warn {
+  background: #363015 !important
+  color: #efe5c8 !important
+  border: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pill.red {
+  background: #3d1414 !important
+  color: #ddbbbb !important
+  border: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* --- Cartes, tableaux, champs --- */
+ .card,  .pane {
+  background: #16212e !important
+  border: 1px solid #2b3a4d !important
+  border-radius: 10px !important
+  box-shadow: 0 1px 3px rgba(34, 48, 74, 0.06) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] table th,  .tw th {
+  background: #1d293d !important
+  color: #cfd8e8 !important
+  border-color: #2b3647 !important
+  font-weight: 700 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] table td,  .tw td {
+  border-color: #2b3b4d !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-block-kicker {
+  border-bottom: 2px solid #2c4368 !important
+  color: #ced7e9 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-sec-card .acc-block-kicker {
+  border-bottom: 1px solid #2c384b !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .f input,  .f select,
+ .f textarea,  input[type="text"],
+ input[type="number"],  input[type="date"],
+ select,  textarea {
+  border-color: #2d3946 !important
+  border-radius: 5px !important
+  background: #16212e !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .f > span {
+  color: #ced8e8 !important
+  font-weight: 800 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* --- Éditeur Piquetage / Feuille de Récolement : surfaces du modèle --- */
+ .eval-box {
+  background: #16212e !important
+  border: 1px solid #2b3a4d !important
+  border-radius: 10px !important
+  box-shadow: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-sec-hdr,
+ .acc-eval-frame .eval-sec-hdr {
+  background: #1d293d !important
+  color: #cfd8e8 !important
+  border-radius: 7px 7px 0 0 !important
+  border: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail {
+  position: sticky !important
+  top: calc(58px / var(--app-zoom, 0.85)) !important
+  z-index: 60 !important
+  width: auto !important
+  flex: none !important
+  flex-direction: row !important
+  flex-wrap: wrap !important
+  align-items: center !important
+  gap: 6px !important
+  background: #16212e !important
+  border: 1px solid #2b3a4d !important
+  border-radius: 10px !important
+  padding: 8px 10px !important
+  margin-bottom: 10px !important
+  max-height: none !important
+  overflow: visible !important
+  box-shadow: 0 2px 10px rgba(34, 48, 74, 0.10) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-btn {
+  flex-direction: row !important
+  width: auto !important
+  gap: 5px !important
+  padding: 5px 12px !important
+  border-radius: 999px !important
+  font-size: 11.5px !important
+  border: 1px solid var(--line) !important
+  background: #16212e !important
+  color: var(--ink) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-btn:hover:not(:disabled) {
+  border-color: #2c4368 !important
+  color: #ced8e8 !important
+  box-shadow: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-btn-pri,
+ .eval-rail-btn-ok,
+ .eval-rail-btn-pv {
+  background: #2c4368 !important
+  border-color: #2c4368 !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-btn-pri:hover:not(:disabled),
+ .eval-rail-btn-ok:hover:not(:disabled),
+ .eval-rail-btn-pv:hover:not(:disabled) {
+  background: #35507c !important
+  border-color: #35507c !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-btn-del {
+  background: #16212e !important
+  border-color: #4f2323 !important
+  color: #dfc6c6 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-btn-hv {
+  background: #363015 !important
+  border-color: #493e1c !important
+  color: #efe5c8 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-sep {
+  width: 1px !important
+  height: 22px !important
+  margin: 0 3px !important
+  background: #1e2a3c !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .eval-rail-tgl {
+  flex-direction: row !important
+  font-size: 11px !important
+  padding: 4px 10px !important
+  border: 1px dashed #2b3647 !important
+  border-radius: 999px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* Sidebar : sélecteur d'affaire lisible + boutons Gestion (contraste maquette) */
+ .pro-sidebar select {
+  background: #16212e !important
+  color: #cfd8e8 !important
+  border: 1px solid #2d3946 !important
+  border-radius: 6px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar select option {
+  color: #cfd8e8 !important
+  background: #16212e !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-top-btn {
+  background: rgba(255, 255, 255, 0.12) !important
+  color: #ffffff !important
+  border: 1px solid rgba(255, 255, 255, 0.28) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-top-btn:hover {
+  background: rgba(255, 255, 255, 0.22) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-top-btn.gold {
+  background: #16212e !important
+  color: #cfd8e8 !important
+  border: 1px solid #3a4d68 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .pro-sidebar .pro-top-btn.gold:hover {
+  background: #172a46 !important
+  color: #cfd8e8 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* ═══════════════════════════════════════════════════════════════════════
+   HARMONISATION UI — maquette bb.jpeg (décembre 2026)
+   Priorité : Affaire · Piquetage · Feuille de Récolement (Chiffrage).
+   Puis uniformisation du thème (couleurs, typo, espacements, icônes)
+   sur tous les modules. Fonctionnalités/champs/calculs inchangés.
+   ═══════════════════════════════════════════════════════════════════════ */ {
+  --mk-accent: #2f6fd0 !important
+  --mk-accent-dark: #245bb0 !important
+  --mk-navy: #22375e !important
+  --mk-sky1: #eef4fb !important
+  --mk-sky2: #dce9f7 !important
+  --mk-line: #d7e0ea !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-agent-box {
+  grid-area: agent !important
+  display: flex !important
+  flex-direction: column !important
+  justify-content: center !important
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  border-radius: 12px !important
+  box-shadow: var(--shadow-sm) !important
+  padding: 8px 12px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-date-box {
+  grid-area: date !important
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  border-radius: 12px !important
+  box-shadow: var(--shadow-sm) !important
+  padding: 8px 12px !important
+  justify-content: space-between !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-title-box {
+  grid-area: title !important
+  background: linear-gradient(115deg, var(--mk-sky1) 0%, var(--mk-sky2) 55%, #172c44 100%) !important
+  border: 1px solid #233951 !important
+  box-shadow: none !important
+  border-radius: 14px !important
+  padding: 13px 20px !important
+  text-align: left !important
+  display: grid !important
+  grid-template-columns: auto 1fr !important
+  column-gap: 14px !important
+  align-items: center !important
+  position: relative !important
+  overflow: hidden !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* ── 2. Cartes de section (titre numéroté DANS la carte) ── */
+ .acc-sec-card {
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  border-radius: 12px !important
+  box-shadow: 0 1px 3px rgba(31, 42, 58, 0.07) !important
+  padding: 12px 16px 14px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-field .acc-lbl {
+  flex: 0 0 100% !important
+  font-size: 11px !important
+  font-weight: 800 !important
+  color: #c7ccd4 !important
+  padding: 0 2px !important
+  margin: 0 0 1px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-field input:not([type=checkbox]):not([type=radio]):not([type=file]),
+ .acc-field select,
+ .acc-field textarea {
+  border-radius: 8px !important
+  padding: 7px 10px !important
+  border: 1px solid #2d3946 !important
+  background: #16212e !important
+  font-size: 12.5px !important
+  box-shadow: none !important
+  color: var(--ink) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* N° Demande : harmonisé (le fond or disparaît, le champ reste identique) */
+ .pane .acc-field.demande-big input:not([type=checkbox]):not([type=radio]):not([type=file]) {
+  background: #16212e !important
+  border: 1px solid #2d3946 !important
+  color: var(--ink) !important
+  box-shadow: none !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* ── 4. Levé & Isolement : segments + cases harmonisés ── */
+ .acc-iso-box {
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  box-shadow: none !important
+  border-radius: 10px !important
+  color: var(--ink) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-iso-box label:has(input:checked) {
+  background: var(--mk-accent) !important
+  border-color: var(--mk-accent) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-title {
+  background: linear-gradient(115deg, var(--mk-sky1) 0%, var(--mk-sky2) 60%, #172c44 100%) !important
+  border: 1px solid #233951 !important
+  box-shadow: none !important
+  border-radius: 12px !important
+  padding: 10px 16px !important
+  text-align: left !important
+  display: flex !important
+  align-items: center !important
+  gap: 12px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-meta-lbl {
+  background: var(--head) !important
+  border-right: 1px solid var(--mk-line) !important
+  color: #c7ccd4 !important
+  font-size: 11px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-manual {
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  box-shadow: none !important
+  border-radius: 10px !important
+  padding: 6px 12px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-frame .ev-step1-pill {
+  background: var(--mk-sky2) !important
+  border: 1px solid #203954 !important
+  color: var(--mk-navy) !important
+  border-radius: 6px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-frame .eval-tab-pill {
+  background: var(--head) !important
+  border: 1px solid var(--mk-line) !important
+  border-bottom: none !important
+  border-radius: 9px 9px 0 0 !important
+  color: #c7ccd4 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-frame .eval-tab-pill.on {
+  background: var(--mk-accent) !important
+  color: #ffffff !important
+  border-color: var(--mk-accent) !important
+  font-weight: 800 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-frame .eval-tab-pill.on .ev-cnt {
+  background: rgba(255, 255, 255, 0.28) !important
+  color: #ffffff !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* Panneau Béton */
+ .ev-beton-panel {
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  border-radius: 10px !important
+  box-shadow: var(--shadow-sm) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .ev-beton-hdr {
+  background: var(--mk-navy) !important
+  color: #ffffff !important
+  border-radius: 9px 9px 0 0 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .ev-beton-hdr .ev-beton-sub {
+  color: #c9d8ec !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* ── 6. Détails finaux partagés (tous modules) ── */
+ .acc-extra-details {
+  background: #16212e !important
+  border: 1px solid var(--mk-line) !important
+  border-radius: 10px !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* ── 7. Polissage harmonisation : casse, champs écran eval, en-têtes ── */
+ .acc-lbl,
+ .acc-field .acc-lbl,
+ .pane .acc-field.demande-big .acc-lbl {
+  text-transform: none !important
+  letter-spacing: 0 !important
+  color: #d0d8e7 !important
+}
+html[data-theme="navy-btp"][data-dark="1"] /* Champs jaunes des écrans Étude / Piquetage / Récolement → palette unifiée */
+ .acc-eval-frame input[type="text"]#evPtTr,
+ .acc-eval-frame input[type="text"]#evNumSup,
+ .acc-eval-frame input[type="number"]#evPortee,
+ .acc-eval-frame select#evTypeSup,
+ .acc-eval-frame .eval-slot-row input.ev-qty,
+ .acc-eval-frame .ev-ss-input {
+  background: #16212e !important
+  border: 1px solid #2d3946 !important
+  border-radius: 6px !important
+  box-shadow: none !important
+  color: var(--ink) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-frame .ev-ss-input.has-val {
+  background: var(--mk-sky2) !important
+  border-color: #1e354f !important
+  color: var(--mk-navy) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-work-sel {
+  background: #16212e !important
+  border: 1px solid #2d3946 !important
+  border-radius: 6px !important
+  box-shadow: none !important
+  color: var(--ink) !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-work-sel.has-fixed {
+  background: #44311a !important
+  border-color: #45301a !important
+}
+html[data-theme="navy-btp"][data-dark="1"] .acc-eval-frame .eval-sec-hdr .ev-badge-ord {
+  background: var(--mk-accent) !important
+  color: #ffffff !important
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DARK MODE (tâche 6f) — thème sombre haute lisibilité par défaut (data-dark="1"),
+   superposé à la structure navy-btp partagée (aucun nouveau système de thème).
+   1) Variables sombres  2) Correctifs couleurs générés  3) Finitions (formulaires
+   parfaitement délimités, tables, toasts, menus, scrollbars, papiers blancs).
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-theme="navy-btp"][data-dark="1"] {
+  --bg: #0d1520; --bg-grad: linear-gradient(180deg, #0f1826 0%, #0b121c 100%);
+  --panel: #16212e; --panel-light: #1b2836; --ink: #e6eef8; --muted: #9db0c6;
+  --line: #2b3c52; --line2: #223047;
+  --brand: #35507c; --brand-light: #43619a; --brand-dark: #24344f;
+  --topbar-bg: #101b29; --topbar-accent: #f0b429;
+  --hv: #40597f; --hv-soft: #223047;
+  --gold: #e6c14b; --gold-soft: #332b0d;
+  --ok: #43b25f; --bad: #e06a6a;
+  --calc: #101a26; --input: #0e1826; --head: #223047;
+  --f-s: clamp(11px, 1.15vw, 13px);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, .38);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, .5);
+  --mk-accent: #5aa2e8; --mk-accent-dark: #3f86cf;
+  --mk-navy: #c9d8ec; --mk-sky1: #16212e; --mk-sky2: #1b2836; --mk-line: #2b3c52;
+}
+html[data-theme="navy-btp"][data-dark="1"] body { font-size: 13px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; background-color: #0d1520 !important; background-image: var(--bg-grad); }
+
+/* ── 3. Finitions : champs de saisie parfaitement délimités + chrome ── */
+html[data-theme="navy-btp"][data-dark="1"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+html[data-theme="navy-btp"][data-dark="1"] select,
+html[data-theme="navy-btp"][data-dark="1"] textarea {
+  background: #0e1826 !important;
+  border: 1.5px solid #46618a !important;
+  color: #eaf1fa !important;
+  caret-color: #62b0ff !important;
+}
+html[data-theme="navy-btp"][data-dark="1"] input::placeholder,
+html[data-theme="navy-btp"][data-dark="1"] textarea::placeholder { color: #7e93ad !important; }
+html[data-theme="navy-btp"][data-dark="1"] input:focus,
+html[data-theme="navy-btp"][data-dark="1"] select:focus,
+html[data-theme="navy-btp"][data-dark="1"] textarea:focus {
+  border-color: #62b0ff !important;
+  box-shadow: 0 0 0 3px rgba(98, 176, 255, .28) !important;
+  outline: none !important;
+}
+html[data-theme="navy-btp"][data-dark="1"] select option { background: #16212e; color: #eaf1fa; }
+html[data-theme="navy-btp"][data-dark="1"] input[type="checkbox"],
+html[data-theme="navy-btp"][data-dark="1"] input[type="radio"] { accent-color: #62b0ff; }
+html[data-theme="navy-btp"][data-dark="1"] .f > span,
+html[data-theme="navy-btp"][data-dark="1"] .acc-lbl,
+html[data-theme="navy-btp"][data-dark="1"] .f { color: #c9d8ec; }
+html[data-theme="navy-btp"][data-dark="1"] h1,
+html[data-theme="navy-btp"][data-dark="1"] h2,
+html[data-theme="navy-btp"][data-dark="1"] h3,
+html[data-theme="navy-btp"][data-dark="1"] h4 { color: #ffffff; }
+
+/* Tables & tableaux */
+html[data-theme="navy-btp"][data-dark="1"] .tw table th,
+html[data-theme="navy-btp"][data-dark="1"] table th {
+  background: #223047 !important; color: #e6eef8 !important; border-color: #2b3c52 !important;
+}
+html[data-theme="navy-btp"][data-dark="1"] .tw table td,
+html[data-theme="navy-btp"][data-dark="1"] table td { border-color: #2b3c52 !important; color: #dce6f3 !important; }
+html[data-theme="navy-btp"][data-dark="1"] .tw table tbody tr:hover { background: #1b2836 !important; }
+
+/* Toasts, popovers, menus */
+html[data-theme="navy-btp"][data-dark="1"] .toast {
+  background: #1b2836 !important; color: #e6eef8 !important; border: 1.5px solid #35485f !important;
+}
+html[data-theme="navy-btp"][data-dark="1"] .ux-more-menu {
+  background: #1b2836 !important; border: 1.5px solid #35485f !important; color: #e6eef8 !important;
+}
+html[data-theme="navy-btp"][data-dark="1"] .ux-more-menu > summary { color: #c9d8ec !important; }
+html[data-theme="navy-btp"][data-dark="1"] .ux-more-menu button:hover { background: #2b3c52 !important; }
+
+/* Barres de défilement */
+html[data-theme="navy-btp"][data-dark="1"] * { scrollbar-color: #35485f #0e1826; }
+html[data-theme="navy-btp"][data-dark="1"] ::-webkit-scrollbar { width: 11px; height: 11px; background: #0e1826; }
+html[data-theme="navy-btp"][data-dark="1"] ::-webkit-scrollbar-thumb { background: #35485f; border-radius: 8px; border: 2px solid #0e1826; }
+html[data-theme="navy-btp"][data-dark="1"] ::-webkit-scrollbar-thumb:hover { background: #4a628c; }
+
+/* Papiers blancs intacts : impression / PDF / fiches (règles identiques à la couche navy) */
+html[data-theme="navy-btp"][data-dark="1"] .paper,
+html[data-theme="navy-btp"][data-dark="1"] .paper * { background-color: #ffffff !important; color: #111111 !important; }
+html[data-theme="navy-btp"][data-dark="1"] .report-preview-wrap,
+html[data-theme="navy-btp"][data-dark="1"] .report-preview-wrap * { background-color: #ffffff !important; color: #111111 !important; }

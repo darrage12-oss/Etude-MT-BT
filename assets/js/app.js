@@ -377,6 +377,7 @@ const LS_KEEP_KEYS = new Set([
   'srm_tta_etudes_lignes_pro_db', 'srm_tta_f_serie_prix_v6',
   'srm_sheetdb_piq', 'srm_sheetdb_recol', 'srm_sig_cfg_v1', 'srm_pro_theme_v1',
   'srm_users_v1', 'srm_session_v1', 'srm_cloud_cache_v1', 'srm_sync_meta_v1',
+  'srm_cloison_v1', 'srm_dark_v1', // réglages tâche 6 : filtrage par utilisateur + dark mode
   'srm_emqx_cfg_v1', 'srm_tomb_v1', 'srm_urm_v1'
 ]);
 function cleanupLocalData(manual) {
@@ -434,7 +435,7 @@ function touch() {
   }
   const idx = plist.findIndex(x => x.id === P.id);
   if (idx >= 0) {
-    plist[idx] = { id: P.id, name: P.name, upd: P.upd, data: JSON.parse(JSON.stringify(P)) };
+    plist[idx] = { id: P.id, name: P.name, upd: P.upd, owner: plist[idx].owner, data: JSON.parse(JSON.stringify(P)) }; // owner préservé (cloisonnement multi-utilisateur)
   } else {
     plist.unshift({ id: P.id, name: P.name, upd: P.upd, owner: (window.MU && MU.currentUserId()) || 'admin', data: JSON.parse(JSON.stringify(P)) });
   }
@@ -534,9 +535,17 @@ function sortPlistByOrder() {
 
 function getNextAffaireNum(targetYear) {
   const y = targetYear || new Date().getFullYear();
+  // ★ Numérotation propre à chaque utilisateur : compteur indépendant par utilisateur ET par année
+  //   (SET/DPO/100/2026 pour chacun, réinitialisé automatiquement chaque nouvelle année).
+  const meId = (window.MU && MU.currentUserId && MU.currentUserId()) || 'admin';
+  const ownerOfAff = (id) => {
+    const it = (plist || []).find(x => x && x.id === id);
+    return it ? (it.owner || 'admin') : meId;
+  };
   let maxNum = 99; // Valeur de départ : si aucune affaire, la première sera 100 !
   const list = Array.isArray(plist) ? plist : [];
   list.forEach(item => {
+    if ((item && (item.owner || 'admin')) !== meId) return; // uniquement MES affaires
     const pData = item.data || item;
     const numStr = (pData.info && (pData.info.num || pData.info.refAffaire)) || '';
     const parsed = parseAffaireNum(numStr);
@@ -546,7 +555,7 @@ function getNextAffaireNum(targetYear) {
       }
     }
   });
-  if (P && P.info && (P.info.num || P.info.refAffaire)) {
+  if (P && P.info && (P.info.num || P.info.refAffaire) && ownerOfAff(P.id) === meId) {
     const parsed = parseAffaireNum(P.info.num || P.info.refAffaire);
     if (parsed && parsed.year === y && parsed.num > maxNum) {
       maxNum = parsed.num;
@@ -2380,7 +2389,7 @@ function delP() {
   const id = P.id;
   {
     const it = plist.find(x => x.id === id);
-    if (it && window.MU && MU.currentUser() && !MU.isAdmin() && (it.owner || 'admin') !== MU.currentUserId()) {
+    if (it && window.MU && MU.currentUser() && !MU.isAdmin() && (typeof MU.cloisonEnabled !== 'function' || MU.cloisonEnabled()) && (it.owner || 'admin') !== MU.currentUserId()) {
       toast('⛔ Suppression non autorisée : cette affaire appartient à un autre utilisateur');
       return;
     }
@@ -2401,7 +2410,7 @@ function delP() {
 function openP(data) {
   {
     const it = plist.find(x => x.id === (data && data.id));
-    if (it && window.MU && MU.currentUser() && !MU.isAdmin() && (it.owner || 'admin') !== MU.currentUserId()) {
+    if (it && window.MU && MU.currentUser() && !MU.isAdmin() && (typeof MU.cloisonEnabled !== 'function' || MU.cloisonEnabled()) && (it.owner || 'admin') !== MU.currentUserId()) {
       toast('⛔ Cette affaire appartient à un autre utilisateur');
       mode = 'affaires';
       render();
@@ -8247,6 +8256,23 @@ function paneCatPrix(el) {
 
 /* ===== Gestion des affaires (Tri par ordre de N° Affaire + Filtre par Mois d'étude & Année + Travaux/Prestation/Global TTC + Signataire Couleur) ===== */
 let affQ = '', affS = '', affYear = '', affMonth = '', affSigLv = '', affSortDir = 'desc', affGroupByMonth = false;
+let affUserView = ''; // '' = auto (cloison/soi-même), 'ALL' = tous les utilisateurs, sinon uid précis
+
+// ★ Liste de filtrage : TOUS les comptes + TOUS les utilisateurs ayant des données (y c. importées) — tâche 6c
+function collectAffUsers() {
+  const map = new Map();
+  try {
+    (JSON.parse(localStorage.getItem('srm_users_v1') || '[]') || []).forEach(u => {
+      if (u && u.id) map.set(u.id, { id: u.id, label: u.full || u.username || u.id, n: 0, known: true });
+    });
+  } catch (e) {}
+  (Array.isArray(plist) ? plist : []).forEach(it => {
+    const own = (it && (it.owner || 'admin')) || 'admin';
+    if (!map.has(own)) map.set(own, { id: own, label: own === 'admin' ? 'Administrateur' : own, n: 0, known: false });
+    map.get(own).n++;
+  });
+  return [...map.values()].sort((a, b) => (b.n - a.n) || String(a.label).localeCompare(String(b.label)));
+}
 
 function suiv(info) {
   const m = ETAPES.find(e => !info[e[0]]);
@@ -8257,7 +8283,16 @@ function renderAffaires() {
   const m = $('#main');
   sortPlistByOrder();
 
-  const all = (window.MU ? MU.filterPlist(plist) : plist).map(x => {
+  // ★ Vue par utilisateur : admin (ou filtre désactivé) peut tout parcourir via le sélecteur ;
+  //   utilisateur standard cloisonné = vue automatique sur ses propres affaires.
+  const muOn = !!(window.MU && MU.currentUser());
+  const canBrowseAll = muOn && (MU.isAdmin() || (typeof MU.cloisonEnabled === 'function' && !MU.cloisonEnabled()));
+  if (!canBrowseAll && (affUserView === 'ALL' || (affUserView && muOn && affUserView !== MU.currentUserId()))) affUserView = '';
+  const viewSel = canBrowseAll ? affUserView : '';
+  const listSource = viewSel === 'ALL' ? (plist || [])
+    : (viewSel ? (plist || []).filter(x => ((x && (x.owner || 'admin')) || 'admin') === viewSel)
+      : (window.MU ? MU.filterPlist(plist) : (plist || [])));
+  const all = listSource.map(x => {
     const d = (P && P.id === x.id) ? P : (x.data || {});
     const i = d.info || {};
     const evObj = computeEvalForAffaire(d);
@@ -8422,6 +8457,17 @@ function renderAffaires() {
     `).join('');
   }
 
+  // ★ Sélecteur de filtrage par utilisateur (tâche 6a/6c) — liste = comptes + données importées
+  const usrList = collectAffUsers();
+  const meUid = (window.MU && MU.currentUserId && MU.currentUserId()) || 'admin';
+  let userOptsHtml = '';
+  if (canBrowseAll) {
+    userOptsHtml += `<option value="" ${affUserView === '' ? 'selected' : ''}>👥 Tous les utilisateurs (${(plist || []).length})</option>`;
+    userOptsHtml += usrList.map(u => `<option value="${esc(u.id)}" ${affUserView === u.id ? 'selected' : ''}>👤 ${esc(u.label)} — ${u.n} aff.${u.known ? '' : ' · importées'}</option>`).join('');
+  } else {
+    const meN = (plist || []).filter(x => ((x && (x.owner || 'admin')) || 'admin') === meUid).length;
+    userOptsHtml = `<option value="">👤 Mes affaires (${meN})</option>`;
+  }
   m.innerHTML = `
     <!-- LIGNE COMPACTE DE TOTAUX — la gestion complète est dans le menu latéral droit -->
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 4px 8px;font-size:11.5px;color:var(--muted)">
@@ -8436,6 +8482,13 @@ function renderAffaires() {
       <!-- Barre de filtres : Classement par ordre + Année + Mois d'étude + Recherche -->
       <div style="background:#f8fafc;border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px">
         <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+          <label class="f" style="min-width:230px">
+            👤 Filtrer par utilisateur
+            <select id="selAffUser" style="font-weight:700" ${canBrowseAll ? '' : 'disabled title="Filtrage automatique : vous ne voyez que vos affaires"'}>
+              ${userOptsHtml}
+            </select>
+          </label>
+
           <label class="f" style="min-width:240px">
             🔢 Classement par Ordre N° Affaire
             <select id="selAffSortDir" style="font-weight:700;border-color:var(--brand);color:var(--brand)">
@@ -8546,6 +8599,14 @@ function renderAffaires() {
   if (sortSel) {
     sortSel.onchange = () => {
       affSortDir = sortSel.value;
+      renderAffaires();
+    };
+  }
+
+  const usrSel = $('#selAffUser');
+  if (usrSel) {
+    usrSel.onchange = () => {
+      affUserView = usrSel.value;
       renderAffaires();
     };
   }
@@ -8715,30 +8776,39 @@ if (impFEl) {
     rd.onload = () => {
       try {
         const o = JSON.parse(rd.result);
+        // Propriétaire des affaires importées : pour un compte standard, l'utilisateur courant
+        // (« importer dans mon compte » — sinon les affaires resteraient invisibles) ;
+        // pour un admin, le propriétaire du fichier est conservé.
+        const impMeId = (window.MU && MU.currentUserId && MU.currentUserId()) || 'admin';
+        const impMeIsAdmin = !(window.MU && MU.currentUser && MU.currentUser()) || !!(window.MU && MU.isAdmin && MU.isAdmin());
+        const impOwner = (fileOwner) => (impMeIsAdmin ? (String(fileOwner || '').trim() || impMeId) : impMeId);
         const normImportedItem = (it) => {
           if (!it || typeof it !== 'object') return null;
           if (it.data && (it.data.info || it.data.bord)) {
-            return { id: it.id || uid(), name: it.name || (it.data.info && (it.data.info.demande || it.data.info.objet)) || 'Dossier importé', upd: it.upd || Date.now(), owner: it.owner || '', data: it.data };
+            return { id: it.id || uid(), name: it.name || (it.data.info && (it.data.info.demande || it.data.info.objet)) || 'Dossier importé', upd: it.upd || Date.now(), owner: impOwner(it.owner), data: it.data };
           }
           if (it.info || it.bord) {
-            return { id: it.id || uid(), name: it.name || (it.info && (it.info.demande || it.info.objet)) || 'Dossier importé', upd: it.upd || Date.now(), owner: it.owner || '', data: it };
+            return { id: it.id || uid(), name: it.name || (it.info && (it.info.demande || it.info.objet)) || 'Dossier importé', upd: it.upd || Date.now(), owner: impOwner(it.owner), data: it };
           }
           return null;
         };
         // Accepte : sauvegarde complète (tableau), enveloppe {plist|projects|affaires:[...]}, ou dossier unique (info/bord)
         const importArr = Array.isArray(o) ? o
           : (o && typeof o === 'object' && (Array.isArray(o.plist) ? o.plist
-            : (Array.isArray(o.projects) ? o.projects
-              : (Array.isArray(o.affaires) ? o.affaires : null))));
+            : (Array.isArray(o.items) ? o.items
+              : (Array.isArray(o.projects) ? o.projects
+                : (Array.isArray(o.affaires) ? o.affaires : null)))));
         if (importArr) {
           // Import de TOUT le projet (fusion) : le fichier gagne sur les affaires de même id, les autres sont conservées.
-          let added = 0, updated = 0;
+          let added = 0, updated = 0, firstImported = null;
           importArr.map(normImportedItem).filter(Boolean).forEach(it => {
+            if (!firstImported) firstImported = it;
             const idx = plist.findIndex(x => x && x.id === it.id);
             if (idx >= 0) { plist[idx] = it; updated++; } else { plist.push(it); added++; }
           });
           saveStorage();
-          if (plist.length) openP(plist[0].data || plist[0]);
+          if (firstImported) openP(firstImported.data);
+          else if (plist.length) openP(plist[0].data || plist[0]);
           renderList();
           render();
           toast(`Projet importé : ${added} affaire(s) ajoutée(s), ${updated} mise(s) à jour`);
@@ -8750,6 +8820,7 @@ if (impFEl) {
             id: o.id,
             name: o.name || (o.info && o.info.objet) || 'Dossier importé',
             upd: Date.now(),
+            owner: impMeId,
             data: o
           });
           saveStorage();
@@ -10846,6 +10917,8 @@ document.addEventListener('click', (ev) => {
 })();
 
 try {
+  // ★ Dark Mode (tâche 6f) : actif par défaut ; srm_dark_v1 = 'off' → rendu clair navy-btp
+  if (localStorage.getItem('srm_dark_v1') === 'off') document.documentElement.removeAttribute('data-dark');
   loadCatalogStorage();
   loadStorage();
   if (window.MU && MU.initAfterLoad) MU.initAfterLoad();
