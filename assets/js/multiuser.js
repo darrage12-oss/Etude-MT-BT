@@ -488,18 +488,21 @@
   function mergeAffaire(r) {
     if (!r || !r.id) return;
     const remoteTs = Date.parse(r.updated_at) || 0;
-    pubLog[r.id] = Math.max(pubLog[r.id] || 0, remoteTs);
     cacheRow(r);
     const idx = plist.findIndex(x => x.id === r.id);
     const localTs = idx >= 0 ? (plist[idx].upd || 0) : -1;
     if (r.deleted) {
+      pubLog[r.id] = Math.max(pubLog[r.id] || 0, remoteTs);
       if (idx >= 0) { plist.splice(idx, 1); persistMerged(); }
       return;
     }
     const me = currentUserId();
     const own = me && r.owner_id === me;
-    if (!own && !isAdmin()) return;                 // cloisonnement conservé sur chaque appareil
+    // cloisonnement : un utilisateur identifié ne stocke que ses affaires (sauf admin) ;
+    // AVANT connexion, tout est accepté pour que les affaires soient là dès l'ouverture.
+    if (me && !own && !isAdmin()) return;
     if (remoteTs > localTs && r.payload) {
+      pubLog[r.id] = Math.max(pubLog[r.id] || 0, remoteTs);
       const item = { id: r.id, name: r.name || r.payload.name || '', upd: remoteTs, owner: r.owner_id || 'admin', data: r.payload };
       if (idx >= 0) plist[idx] = item; else plist.push(item);
       try { if (typeof sortPlistByOrder === 'function') sortPlistByOrder(); } catch (e) {}
@@ -571,23 +574,30 @@
     if (changed) maybeRerender();
   }
 
+  let rerenderTimer = null;
   function maybeRerender() {
     const busy = (function () {
       const a = document.activeElement;
-      return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
+      if (!a) return false;
+      const mEl = document.getElementById('main');
+      const inMain = mEl && mEl.contains(a);
+      return inMain && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
     })();
-    if (!busy) {
-      try {
-        // rafraîchir l'affaire active si une version plus récente est arrivée
-        if (window.P && P && P.id) {
-          const it = plist.find(x => x.id === P.id);
-          if (it && it.data && (it.upd || 0) > (P.upd || 0)) { P = JSON.parse(JSON.stringify(it.data)); P.upd = it.upd; }
-        }
-        if (typeof render === 'function') render();
-      } catch (e) {}
-    } else {
-      toastMsg('🔄 Données mises à jour en temps réel (rechargez l\'écran pour les voir).');
+    if (busy) {
+      // ne pas interrompre la saisie : le re-rendu se fait automatiquement dès que possible
+      if (rerenderTimer) clearTimeout(rerenderTimer);
+      rerenderTimer = setTimeout(() => { rerenderTimer = null; maybeRerender(); }, 1500);
+      return;
     }
+    try {
+      // rafraîchir l'affaire active si une version plus récente est arrivée
+      if (window.P && P && P.id) {
+        const it = plist.find(x => x.id === P.id);
+        if (it && it.data && (it.upd || 0) > (P.upd || 0)) { P = JSON.parse(JSON.stringify(it.data)); P.upd = it.upd; }
+      }
+      if (typeof renderList === 'function') renderList();
+      if (typeof render === 'function') render();
+    } catch (e) {}
   }
 
   /* ── connexion / déconnexion au canal ── */

@@ -372,6 +372,57 @@ function saveStorage() {
   }
 }
 
+/* ===== Nettoyage des données locales (fichiers de mise à jour inutiles) ===== */
+const LS_KEEP_KEYS = new Set([
+  'srm_tta_etudes_lignes_pro_db', 'srm_tta_f_serie_prix_v6',
+  'srm_sheetdb_piq', 'srm_sheetdb_recol', 'srm_sig_cfg_v1', 'srm_pro_theme_v1',
+  'srm_users_v1', 'srm_session_v1', 'srm_cloud_cache_v1', 'srm_sync_meta_v1',
+  'srm_emqx_cfg_v1', 'srm_tomb_v1', 'srm_urm_v1'
+]);
+function cleanupLocalData(manual) {
+  const removed = [];
+  try {
+    // 1) clés localStorage obsolètes (anciennes versions / modules supprimés)
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith('srm_') && !LS_KEEP_KEYS.has(k)) {
+        localStorage.removeItem(k);
+        removed.push(k);
+      }
+    }
+    // 2) tombstones de synchronisation trop anciens (> 30 jours)
+    try {
+      const cut = Date.now() - 30 * 86400000;
+      ['srm_tomb_v1', 'srm_urm_v1'].forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (!raw) return;
+        let v = JSON.parse(raw);
+        if (Array.isArray(v)) {
+          const n = v.length;
+          v = v.filter(x => x && (x.upd || 0) > cut);
+          if (v.length !== n) {
+            localStorage.setItem(k, JSON.stringify(v));
+            removed.push(k + ' (' + (n - v.length) + ' ancien(s))');
+          }
+        }
+      });
+    } catch (e) {}
+    // 3) caches de mise à jour du navigateur (Cache Storage)
+    if (typeof caches !== 'undefined' && caches && caches.keys) {
+      caches.keys().then(ks => ks.forEach(kk => {
+        try { caches.delete(kk); removed.push('cache:' + kk); } catch (e) {}
+      })).catch(() => {});
+    }
+  } catch (e) {}
+  if (manual) {
+    toast(removed.length
+      ? ('🧹 Nettoyage terminé — ' + removed.length + ' élément(s) inutile(s) supprimé(s).')
+      : '🧹 Rien à nettoyer : les données locales sont déjà propres.');
+  }
+  return removed;
+}
+
 function touch() {
   if (!P) return;
   P.upd = Date.now();
@@ -1480,11 +1531,11 @@ function renderNetSelWidget(info) {
   const secCard = (key, label, desc, icon) => {
     const on = act[key] === true;
     const hasLines = (lines || []).some(l => getLineSec(l) === key);
-    return `<label style="display:flex;align-items:center;gap:10px;background:#fff;border:2px solid ${on ? '#2563eb' : '#cbd5e1'};border-radius:8px;padding:9px 14px;cursor:pointer;flex:1;min-width:180px;box-shadow:${on ? '0 2px 6px rgba(37,99,235,0.18)' : '0 1px 3px rgba(0,0,0,0.05)'};transition:all .15s">
-      <input type="checkbox" data-togglesec="${key}" ${on ? 'checked' : ''} style="width:19px;height:19px;cursor:pointer;accent-color:#2563eb">
+    return `<label style="display:flex;align-items:center;gap:10px;background:#fff;border:2px solid ${on ? 'var(--mk-accent,#2f6fd0)' : 'var(--mk-line,#d7e0ea)'};border-radius:10px;padding:10px 14px;cursor:pointer;flex:1;min-width:180px;box-shadow:${on ? '0 2px 8px rgba(47,111,208,0.18)' : '0 1px 3px rgba(31,42,58,0.06)'};transition:all .15s">
+      <input type="checkbox" data-togglesec="${key}" ${on ? 'checked' : ''} style="width:19px;height:19px;cursor:pointer;accent-color:var(--mk-accent,#2f6fd0)">
       <div>
-        <div style="font-weight:800;font-size:13.5px;color:${on ? '#1e40af' : '#334155'}">${icon} ${label}</div>
-        <div style="font-size:11px;color:#64748b;font-weight:500">${desc}${hasLines ? ' &bull; <b style="color:#2563eb">Articles présents</b>' : ''}</div>
+        <div style="font-weight:800;font-size:13.5px;color:${on ? 'var(--mk-accent-dark,#245bb0)' : '#334155'}">${icon} ${label}</div>
+        <div style="font-size:11px;color:#64748b;font-weight:500">${desc}${hasLines ? ' &bull; <b style="color:var(--mk-accent,#2f6fd0)">Articles présents</b>' : ''}</div>
       </div>
     </label>`;
   };
@@ -1492,20 +1543,20 @@ function renderNetSelWidget(info) {
   const orderBadges = actKeys.map((key, idx) => {
     const d = SECTION_DEFS[key] || { label: key, icon: '📌' };
     return `
-      <div style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px 4px 10px;font-size:12.5px;font-weight:600">
-        <b style="color:#1e40af">${idx + 1}.</b> ${d.icon} ${esc(d.label)}
+      <div style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--mk-line,#d7e0ea);border-radius:8px;padding:4px 8px 4px 10px;font-size:12.5px;font-weight:600">
+        <b style="color:var(--mk-accent,#2f6fd0)">${idx + 1}.</b> ${d.icon} ${esc(d.label)}
         <button class="btn sm" data-secup="${key}" style="padding:1px 6px" title="Monter cette section" ${idx === 0 ? 'disabled' : ''}>↑</button>
         <button class="btn sm" data-secdn="${key}" style="padding:1px 6px" title="Descendre cette section" ${idx === actKeys.length - 1 ? 'disabled' : ''}>↓</button>
       </div>`;
   }).join('');
 
   return `
-    <div class="netsel-box" style="background:#eff6ff;padding:14px 16px;border:1.5px solid #93c5fd;border-radius:8px;margin-bottom:14px">
+    <div class="netsel-box" style="padding:2px 0">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
         <label style="font-weight:800;color:var(--brand);font-size:14px;margin:0">
           🏗️ Structure du Projet / Réseaux <span style="font-weight:500;font-size:12px;color:var(--muted)">(cochez comme vous voulez)</span> :
         </label>
-        <span style="font-size:11.5px;color:#1e40af;font-weight:700;background:#dbeafe;padding:2px 8px;border-radius:12px">
+        <span style="font-size:11.5px;color:var(--mk-accent-dark,#245bb0);font-weight:700;background:var(--mk-sky2,#dce9f7);padding:3px 10px;border-radius:12px">
           ${actKeys.length} section(s) cochée(s)
         </span>
       </div>
@@ -2822,7 +2873,7 @@ function paneProjet(el) {
   i.btPose = i.btPose || 'Aérien';
   i.mtHsPose = i.mtHsPose || 'Aérien';
   i.mtIsPose = i.mtIsPose || 'Souterrain';
-  i.posteType = i.posteType || 'Poste H61';
+  i.posteType = i.posteType || ((typeAff === 'BT') ? 'Néant' : 'Poste H61'); // affaire BT : pas de poste
   
   const f = (k, l, t = 'text', w = '') => `
     <label class="f ${w}">
@@ -3251,6 +3302,12 @@ function paneProjet(el) {
   const curIsoVal = (P.evalTrx && Number(P.evalTrx.isolement) === 36) || Number(i.isolement) === 36 ? 36 : 24;
   const mtNetInfo = (typeof getEvalStep1NetworkRules === 'function') ? getEvalStep1NetworkRules(P) : { hasMT: (typeAff || '').includes('MT') };
   const isMtAffNow = !!mtNetInfo.hasMT;
+  // Règle : « Levé & Études » (poste, longueurs, levé, dossier, EP St, isolement) utilisable
+  // UNIQUEMENT pour une affaire MT, PT ou MT-BT — grisé (inutilisable) pour une affaire BT.
+  const isMtPtAffNow = !!mtNetInfo.hasMT || !!mtNetInfo.hasPT;
+  const disMtPt = isMtPtAffNow ? '' : ' disabled';
+  const dimMtPt = isMtPtAffNow ? '' : 'opacity:0.55;';
+  const ttlMtPt = isMtPtAffNow ? '' : 'title="Réservé aux affaires MT / PT / MT-BT — non utilisé pour une affaire BT"';
   const mtTraceKmVal = (typeof getMtTraceKm === 'function') ? getMtTraceKm(P) : (Math.round(((num(i.mtarL) + num(i.mtstL)) / 1000) * 1000) / 1000);
   const mtTraceKmStr = mtTraceKmVal.toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const posteTypes = ['Poste H61', 'Poste Cabine Maçonné', 'Poste Préfabriqué', 'Poste Asservi PA', 'Néant'];
@@ -3272,7 +3329,7 @@ function paneProjet(el) {
 
         <div class="acc-title-box">
           <h2>Saisie des affaires pour tiers</h2>
-          <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:5px;flex-wrap:wrap">
             <span class="badge" id="badgeAffNum" style="background:#1e3a8a;color:#fff;font-weight:800;font-size:11.5px;padding:2px 9px;border-radius:4px;font-family:monospace">${esc(i.num || 'SET/DPO/100/2026')}</span>
             <span class="pill" id="affTitleBadge" style="font-size:11px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(P.name || i.objet || 'Sans objet')}</span>
           </div>
@@ -3289,12 +3346,12 @@ function paneProjet(el) {
       <div class="acc-group-panel" style="background:#eef4fa">
         <div class="acc-inline-row">
           <div class="acc-field">
-            <span class="acc-lbl" style="background:#dcfce7;color:#166534;border-color:#86efac">N° Affaire :</span>
-            <span style="background:#dcfce7;color:#166534;font-weight:800;font-family:monospace;font-size:12.5px;padding:4px 7px;border:1px solid #86efac;border-radius:2px">SET/DPO/</span>
-            <input type="number" id="affSeq" style="width:68px;flex:none;text-align:center;font-weight:800;color:#166534" value="${affSeq}" min="1" step="1">
-            <span style="font-weight:800;color:#166534">/</span>
-            <input type="number" id="affYear" style="width:68px;flex:none;text-align:center;font-weight:800;color:#166534" value="${affYear}" min="2020" max="2050" step="1">
-            <input type="text" id="affNumFull" data-i="num" value="${esc(i.num)}" style="width:155px;flex:none;font-family:monospace;font-weight:700;color:#166534" placeholder="SET/DPO/...">
+            <span class="acc-lbl">N° Affaire :</span>
+            <span style="background:var(--mk-sky2,#dce9f7);color:#22375e;font-weight:800;font-family:var(--f-m,monospace);font-size:12.5px;padding:5px 8px;border:1px solid #bcd4ee;border-radius:8px">SET/DPO/</span>
+            <input type="number" id="affSeq" style="width:68px;flex:none;text-align:center;font-weight:800;color:var(--ink)" value="${affSeq}" min="1" step="1">
+            <span style="font-weight:800;color:#42536b">/</span>
+            <input type="number" id="affYear" style="width:68px;flex:none;text-align:center;font-weight:800;color:var(--ink)" value="${affYear}" min="2020" max="2050" step="1">
+            <input type="text" id="affNumFull" data-i="num" value="${esc(i.num)}" style="width:155px;flex:none;font-family:var(--f-m,monospace);font-weight:700;color:var(--ink)" placeholder="SET/DPO/...">
           </div>
           <div class="acc-field demande-big">
             <span class="acc-lbl" title="N° Demande — alimente automatiquement l'en-tête du Carnet de Piquetage">N° Demande</span>
@@ -3394,37 +3451,37 @@ function paneProjet(el) {
 
         <hr class="acc-red-divider">
 
-        <div class="acc-inline-row">
+        <div class="acc-inline-row" style="${dimMtPt}" ${ttlMtPt}>
           <div class="acc-field" style="width:215px">
             <span class="acc-lbl">Type poste :</span>
-            <select data-i="posteType">
+            <select data-i="posteType"${disMtPt}>
               ${posteTypes.map(pt => `<option value="${pt}" ${curPosteType === pt ? 'selected' : ''}>${pt}</option>`).join('')}
             </select>
           </div>
           <div class="acc-field" style="width:125px">
             <span class="acc-lbl">Puiss :</span>
-            <input type="text" data-i="puissance" value="${esc(getEffectivePuissance(P))}" placeholder="kVA" style="text-align:center">
+            <input type="text" data-i="puissance"${disMtPt} value="${esc(getEffectivePuissance(P))}" placeholder="kVA" style="text-align:center">
           </div>
           <div class="acc-field" style="width:92px">
             <span class="acc-lbl">Nb PT</span>
-            <input type="number" min="0" step="1" data-i="nbPt" value="${esc(i.nbPt || '')}" placeholder="1" style="text-align:center">
+            <input type="number" min="0" step="1" data-i="nbPt"${disMtPt} value="${esc(i.nbPt || '')}" placeholder="1" style="text-align:center">
           </div>
           <span class="acc-lbl accent">Longueur (m) :</span>
           <div class="acc-field" style="width:118px">
             <span class="acc-lbl">MT Aér :</span>
-            <input type="text" data-i="mtarL" value="${esc(i.mtarL || '')}" placeholder="0" style="text-align:center">
+            <input type="text" data-i="mtarL"${disMtPt} value="${esc(i.mtarL || '')}" placeholder="0" style="text-align:center">
           </div>
           <div class="acc-field" style="width:112px">
             <span class="acc-lbl">MT St :</span>
-            <input type="text" data-i="mtstL" value="${esc(i.mtstL || '')}" placeholder="0" style="text-align:center">
+            <input type="text" data-i="mtstL"${disMtPt} value="${esc(i.mtstL || '')}" placeholder="0" style="text-align:center">
           </div>
           <div class="acc-field" style="width:116px">
             <span class="acc-lbl">BT Aér :</span>
-            <input type="text" data-i="btarL" value="${esc(i.btarL || '')}" placeholder="0" style="text-align:center">
+            <input type="text" data-i="btarL"${disMtPt} value="${esc(i.btarL || '')}" placeholder="0" style="text-align:center">
           </div>
           <div class="acc-field" style="width:110px">
             <span class="acc-lbl">BT St :</span>
-            <input type="text" data-i="btstL" value="${esc(i.btstL || '')}" placeholder="0" style="text-align:center">
+            <input type="text" data-i="btstL"${disMtPt} value="${esc(i.btstL || '')}" placeholder="0" style="text-align:center">
           </div>
         </div>
       </div>
@@ -3432,28 +3489,28 @@ function paneProjet(el) {
       <!-- Barre inférieure : Levé Profil MT & Dossier Tech. (Affaires MT) + EP St + ISOLEMENT 24KV / 36KV -->
       <div class="acc-block-kicker"><span class="kick-num">04</span><span class="kick-txt">Levé & Isolement</span><span class="kick-dot"></span></div>
       <div class="acc-bottom-strip">
-        <div class="acc-chk-group" id="accMtStudyOpts">
-          <label class="acc-chk-lbl" style="${isMtAffNow ? '' : 'opacity:0.55;'}" title="Ajoute automatiquement l'article 80-02-01 (Étude complète réseau 2° catégorie) avec quantité = Longueur tracé MT en Km">
-            <input type="checkbox" data-ichk="chkLeveMt" ${i.chkLeveMt ? 'checked' : ''} ${isMtAffNow ? '' : 'disabled'}>
+        <div class="acc-chk-group" id="accMtStudyOpts" ${ttlMtPt}>
+          <label class="acc-chk-lbl" style="${isMtPtAffNow ? '' : 'opacity:0.55;'}" title="Ajoute automatiquement l'article 80-02-01 (Étude complète réseau 2° catégorie) avec quantité = Longueur tracé MT en Km — Affaires MT / PT / MT-BT uniquement">
+            <input type="checkbox" data-ichk="chkLeveMt" ${i.chkLeveMt ? 'checked' : ''} ${isMtPtAffNow ? '' : 'disabled'}>
             <span>Levé Profil MT</span>
-            <span id="bdgLeveMtKm" class="pill" style="font-size:10.5px;padding:1px 7px;background:${i.chkLeveMt && isMtAffNow ? '#dbeafe' : '#f1f5f9'};color:${i.chkLeveMt && isMtAffNow ? '#1e40af' : '#64748b'};font-weight:800">${mtTraceKmStr} km</span>
+            <span id="bdgLeveMtKm" class="pill" style="font-size:10.5px;padding:1px 7px;background:${i.chkLeveMt && isMtPtAffNow ? '#dbeafe' : '#f1f5f9'};color:${i.chkLeveMt && isMtPtAffNow ? '#1e40af' : '#64748b'};font-weight:800">${mtTraceKmStr} km</span>
           </label>
-          <label class="acc-chk-lbl" style="${isMtAffNow ? '' : 'opacity:0.55;'}" title="Ajoute automatiquement l'article 80-02-09 (Confection dossier technique branchements MT en 20 exemplaires) — Qté = 1">
-            <input type="checkbox" data-ichk="chkDossTech" ${i.chkDossTech ? 'checked' : ''} ${isMtAffNow ? '' : 'disabled'}>
+          <label class="acc-chk-lbl" style="${isMtPtAffNow ? '' : 'opacity:0.55;'}" title="Ajoute automatiquement l'article 80-02-09 (Confection dossier technique branchements MT en 20 exemplaires) — Qté = 1 — Affaires MT / PT / MT-BT uniquement">
+            <input type="checkbox" data-ichk="chkDossTech" ${i.chkDossTech ? 'checked' : ''} ${isMtPtAffNow ? '' : 'disabled'}>
             <span>Dossier Tech.</span>
-            <span id="bdgDossTechQ" class="pill" style="font-size:10.5px;padding:1px 7px;background:${i.chkDossTech && isMtAffNow ? '#dcfce7' : '#f1f5f9'};color:${i.chkDossTech && isMtAffNow ? '#166534' : '#64748b'};font-weight:800">${i.chkDossTech && isMtAffNow ? 'Qté = 1 (80-02-09)' : 'Affaire MT'}</span>
+            <span id="bdgDossTechQ" class="pill" style="font-size:10.5px;padding:1px 7px;background:${i.chkDossTech && isMtPtAffNow ? '#dcfce7' : '#f1f5f9'};color:${i.chkDossTech && isMtPtAffNow ? '#166534' : '#64748b'};font-weight:800">${i.chkDossTech && isMtPtAffNow ? 'Qté = 1 (80-02-09)' : 'MT / PT'}</span>
           </label>
         </div>
 
-        <div class="acc-field" style="width:135px">
+        <div class="acc-field" style="width:135px;${dimMtPt}" ${ttlMtPt}>
           <span class="acc-lbl">EP St :</span>
-          <input type="text" data-i="epSt" value="${esc(i.epSt || '')}" placeholder="0" style="text-align:center">
+          <input type="text" data-i="epSt"${disMtPt} value="${esc(i.epSt || '')}" placeholder="0" style="text-align:center">
         </div>
 
-        <div class="acc-iso-box">
+        <div class="acc-iso-box" style="${dimMtPt}" ${ttlMtPt}>
           <span>ISOLEMENT</span>
-          <label><input type="radio" name="proj_iso_rad" value="24" ${curIsoVal !== 36 ? 'checked' : ''}> 24KV</label>
-          <label><input type="radio" name="proj_iso_rad" value="36" ${curIsoVal === 36 ? 'checked' : ''}> 36KV</label>
+          <label><input type="radio" name="proj_iso_rad" value="24"${disMtPt} ${curIsoVal !== 36 ? 'checked' : ''}> 24KV</label>
+          <label><input type="radio" name="proj_iso_rad" value="36"${disMtPt} ${curIsoVal === 36 ? 'checked' : ''}> 36KV</label>
         </div>
       </div>
     </div>
@@ -3572,7 +3629,7 @@ function paneProjet(el) {
     }
     const b2 = el.querySelector('#bdgDossTechQ');
     if (b2) {
-      b2.textContent = P.info.chkDossTech ? 'Qté = 1 (80-02-09)' : 'Affaire MT';
+      b2.textContent = P.info.chkDossTech ? 'Qté = 1 (80-02-09)' : 'MT / PT';
       b2.style.background = P.info.chkDossTech ? '#dcfce7' : '#f1f5f9';
       b2.style.color = P.info.chkDossTech ? '#166534' : '#64748b';
     }
@@ -3941,7 +3998,7 @@ function paneBord(el) {
     
     <div class="bar">
       <div>
-        <h3 style="font-size:20px;color:#b91c1c;font-weight:800">
+        <h3 style="font-size:20px;color:var(--mk-navy,#22375e);font-weight:800">
           BORDEREAU DES PRIX DÉTAIL ESTIMATIF
         </h3>
       </div>
@@ -8643,6 +8700,11 @@ const goAffBtn = $('#goAff'); if (goAffBtn) goAffBtn.onclick = () => { mode = 'a
 const expAffBtn = $('#expCurrentAffaire'); if (expAffBtn) expAffBtn.onclick = exportCurrentAffaire;
 const expAllBtn = $('#expAllJson'); if (expAllBtn) expAllBtn.onclick = exportAllJson;
 const impPBtn = $('#impP'); if (impPBtn) impPBtn.onclick = () => $('#impF').click();
+const cleanLocalBtn = $('#cleanLocalBtn'); if (cleanLocalBtn) cleanLocalBtn.onclick = () => cleanupLocalData(true);
+const moreActionsEl = document.getElementById('proMoreActions');
+if (moreActionsEl) moreActionsEl.addEventListener('toggle', () => {
+  document.body.classList.toggle('ux-menu-open', !!moreActionsEl.open);
+});
 
 const impFEl = $('#impF');
 if (impFEl) {
@@ -8653,14 +8715,33 @@ if (impFEl) {
     rd.onload = () => {
       try {
         const o = JSON.parse(rd.result);
-        if (Array.isArray(o)) {
-          // Sauvegarde globale de tous les projets
-          plist = o;
+        const normImportedItem = (it) => {
+          if (!it || typeof it !== 'object') return null;
+          if (it.data && (it.data.info || it.data.bord)) {
+            return { id: it.id || uid(), name: it.name || (it.data.info && (it.data.info.demande || it.data.info.objet)) || 'Dossier importé', upd: it.upd || Date.now(), owner: it.owner || '', data: it.data };
+          }
+          if (it.info || it.bord) {
+            return { id: it.id || uid(), name: it.name || (it.info && (it.info.demande || it.info.objet)) || 'Dossier importé', upd: it.upd || Date.now(), owner: it.owner || '', data: it };
+          }
+          return null;
+        };
+        // Accepte : sauvegarde complète (tableau), enveloppe {plist|projects|affaires:[...]}, ou dossier unique (info/bord)
+        const importArr = Array.isArray(o) ? o
+          : (o && typeof o === 'object' && (Array.isArray(o.plist) ? o.plist
+            : (Array.isArray(o.projects) ? o.projects
+              : (Array.isArray(o.affaires) ? o.affaires : null))));
+        if (importArr) {
+          // Import de TOUT le projet (fusion) : le fichier gagne sur les affaires de même id, les autres sont conservées.
+          let added = 0, updated = 0;
+          importArr.map(normImportedItem).filter(Boolean).forEach(it => {
+            const idx = plist.findIndex(x => x && x.id === it.id);
+            if (idx >= 0) { plist[idx] = it; updated++; } else { plist.push(it); added++; }
+          });
           saveStorage();
           if (plist.length) openP(plist[0].data || plist[0]);
           renderList();
           render();
-          toast(`Sauvegarde globale (${plist.length} affaires) importée avec succès`);
+          toast(`Projet importé : ${added} affaire(s) ajoutée(s), ${updated} mise(s) à jour`);
         } else if (o && (o.info || o.bord)) {
           // Import d'une affaire individuelle
           o.id = uid();
@@ -9315,7 +9396,7 @@ function exportRecolExcel(targetRecol) {
     const carTag = (!exp.isCumulativeSummary && exp.showCarnetBadge) ? ` [${exp.carnetBadge.toUpperCase()}]` : '';
     const cumTag = exp.isCumulativeSummary ? ' [RÉCAPITULATIF CUMULÉ]' : '';
     aoa.push([`FEUILLE ${sIdx + 1}${carTag}${cumTag} : ${exp.title.toUpperCase()}`]);
-    aoa.push([exp.isCumulativeSummary ? 'Carnet / Structure' : 'N° Support / Tronçon', 'Portées (m)', ...exp.columns.map(c => `${c.label} (${c.u})`)]);
+    aoa.push([exp.isCumulativeSummary ? 'Carnet / Structure' : 'N° Support / N° Boîte / Tronçon', 'Portées (m)', ...exp.columns.map(c => `${c.label} (${c.u})`)]);
     exp.matrixRows.forEach(r => {
       aoa.push([r.label, r.portee, ...exp.columns.map(c => r.cells[c.key] || '')]);
     });
@@ -10764,11 +10845,14 @@ document.addEventListener('click', (ev) => {
 });
 })();
 
-loadCatalogStorage();
-loadStorage();
-if (window.MU && MU.initAfterLoad) MU.initAfterLoad();
-const visBoot0 = window.MU ? MU.filterPlist(plist) : plist;
-P = (visBoot0[0] && visBoot0[0].data) ? visBoot0[0].data : exampleP();
+try {
+  loadCatalogStorage();
+  loadStorage();
+  if (window.MU && MU.initAfterLoad) MU.initAfterLoad();
+  const visBoot0 = window.MU ? MU.filterPlist(plist) : plist;
+  P = (visBoot0[0] && visBoot0[0].data) ? visBoot0[0].data : exampleP();
+} catch (e) { console.error('Démarrage', e); }
+try { cleanupLocalData(false); } catch (e) {}
 renderList();
 render();
 
@@ -12649,6 +12733,8 @@ function getMtTraceMeters(targetP) {
 }
 
 function getPreferredMtStudySec(curP, netRules) {
+  // Affaire PT seule (sans MT) : les articles d'étude se rattachent à la section Poste.
+  if (netRules && !netRules.hasMT && netRules.hasPT) return 'PT';
   const ev = curP && curP.evalTrx ? ensureEvalState(curP) : null;
   if (ev && Array.isArray(ev.carnets)) {
     for (const c of ev.carnets) {
@@ -12663,7 +12749,7 @@ function getPreferredMtStudySec(curP, netRules) {
   if (ev?.tabs?.mt?.targetSec && netRules.mtSecs.includes(ev.tabs.mt.targetSec)) {
     return ev.tabs.mt.targetSec;
   }
-  return netRules.mtSecs[0] || 'MT';
+  return netRules.mtSecs[0] || (netRules.hasPT ? 'PT' : 'MT');
 }
 
 function getMtTraceKm(targetP) {
@@ -12677,7 +12763,7 @@ function syncMtStudyOptionsToBord(targetP, showMsg = false) {
   if (!curP || !curP.info) return;
   const info = curP.info;
   const netRules = getEvalStep1NetworkRules(curP);
-  const isMt = !!netRules.hasMT;
+  const isMt = !!netRules.hasMT || !!netRules.hasPT; // MT ou PT ou MT-BT (BT : non)
   const mtSec = getPreferredMtStudySec(curP, netRules);
 
   curP.bord = curP.bord || [];
@@ -13256,7 +13342,7 @@ function appendPiqSheetsToWorkbook(wb) {
     const carTag = (!exp.isCumulativeSummary && exp.showCarnetBadge) ? ` [${exp.carnetBadge.toUpperCase()}]` : '';
     const cumTag = exp.isCumulativeSummary ? ' [RÉCAPITULATIF CUMULÉ]' : '';
     aoa.push([`FEUILLE ${sIdx + 1}${carTag}${cumTag} : ${exp.title.toUpperCase()}`]);
-    aoa.push([exp.isCumulativeSummary ? 'Carnet / Structure' : 'N° Support / Tronçon', 'Portées (m)', ...exp.columns.map(c => `${c.label} (${c.u})`)]);
+    aoa.push([exp.isCumulativeSummary ? 'Carnet / Structure' : 'N° Support / N° Boîte / Tronçon', 'Portées (m)', ...exp.columns.map(c => `${c.label} (${c.u})`)]);
     exp.matrixRows.forEach(r => {
       aoa.push([r.label, r.portee, ...exp.columns.map(c => r.cells[c.key] || '')]);
     });
@@ -13598,6 +13684,32 @@ function isEvalDepOrTransKey(rawKey) {
   return /^\d{2}-(03|04|05|06)-/.test(code);
 }
 
+/* Sélection automatique de la famille de support (Pylone / Poteau Bois / Poteau B.A)
+   à partir d'un article ou d'un travail choisi dans le support. */
+function deriveSupFamilyFromKey(val, label) {
+  const t = String(val || '') + ' ' + String(label || '');
+  const v = String(val || '').trim();
+  if (!t.trim()) return '';
+  if (/SUP_FP_POT/.test(v) || /potelet|fa[çc]ade/i.test(t)) return '';
+  if (/SUP_FP_PYL/.test(v) || /pyl[oô]ne/i.test(t)) return 'PYL';
+  if (/SUP_FP_BOIS/.test(v) || /\bbois\b/i.test(t)) return 'BOIS';
+  if (/SUP_FP_BA/.test(v) || /poteau\s*b\.?\s?a\.?/i.test(t) || /b[ée]ton\s*arm/i.test(t)) return 'BA';
+  const code = /^CODE:(\d{2})-/.exec(v);
+  if (code) {
+    if (code[1] === '01') return 'PYL';
+    if (code[1] === '04') return 'BOIS';
+    if (code[1] === '02') return 'BA';
+  }
+  return '';
+}
+function syncEvalFamilyRadios(fam, root) {
+  if (!fam) return;
+  const scope = root || document;
+  scope.querySelectorAll('input[name="ev_sup_family"]').forEach(x => {
+    x.checked = (x.value === fam);
+  });
+}
+
 function classifyEvalWorkChoice(workVal) {
   const v = String(workVal || '').trim();
   if (!v) return { val: '', mode: 'NONE', needsDb: false, fixedKey: '' };
@@ -13678,24 +13790,29 @@ function getEvalWorkOptions(tabKey, poleFamily, isoKv, typeSup, supWorkVal, stri
         { val: 'WORK:SUP_FP_POT', label: 'Fourniture et pose Potelet / Façade', mode: 'FM' },
         ...findCodes(['37-03-'], 'DEP')
       ];
-    } else if (poleFamily === 'PYL') {
-      res.sup = [
-        { val: 'WORK:SUP_FP_PYL', label: "Fourniture et pose d'un pylône", mode: 'FM' },
-        ...findCodes(['01-03-'], 'DEP'),
-        ...findCodes(['01-06-'], 'TRANS')
-      ];
-    } else if (poleFamily === 'BOIS') {
-      res.sup = [
-        { val: 'WORK:SUP_FP_BOIS', label: 'Fourniture et pose Poteau Bois', mode: 'FM' },
-        ...findCodes(['04-03-'], 'DEP'),
-        ...findCodes(['04-06-'], 'TRANS')
-      ];
     } else {
-      res.sup = [
-        { val: 'WORK:SUP_FP_BA', label: 'Fourniture et pose Poteau B.A', mode: 'FM' },
-        ...findCodes(['02-03-'], 'DEP'),
-        ...findCodes(['02-06-'], 'TRANS')
-      ];
+      // Les 3 familles de supports sont proposées ; la famille active passe en premier.
+      // Le choix d'un article/travail déclenche la sélection automatique du bon bouton famille.
+      const famSupLists = {
+        PYL: [
+          { val: 'WORK:SUP_FP_PYL', label: "Fourniture et pose d'un pylône", mode: 'FM' },
+          ...findCodes(['01-03-'], 'DEP'),
+          ...findCodes(['01-06-'], 'TRANS')
+        ],
+        BOIS: [
+          { val: 'WORK:SUP_FP_BOIS', label: 'Fourniture et pose Poteau Bois', mode: 'FM' },
+          ...findCodes(['04-03-'], 'DEP'),
+          ...findCodes(['04-06-'], 'TRANS')
+        ],
+        BA: [
+          { val: 'WORK:SUP_FP_BA', label: 'Fourniture et pose Poteau B.A', mode: 'FM' },
+          ...findCodes(['02-03-'], 'DEP'),
+          ...findCodes(['02-06-'], 'TRANS')
+        ]
+      };
+      const firstFam = (poleFamily === 'PYL' || poleFamily === 'BOIS') ? poleFamily : 'BA';
+      const restFams = ['BA', 'PYL', 'BOIS'].filter(f => f !== firstFam);
+      res.sup = [firstFam, ...restFams].flatMap(f => famSupLists[f]);
     }
     if (strict && tSup === 'D') {
       res.sup = res.sup.filter(o => o.mode === 'DEP');
@@ -13971,6 +14088,21 @@ function getEvalSlotOptions(tabKey, poleFamily, isoKv, autresFilterQ, showAllAut
         : all.filter(a => prefix(a, ['02-03-', '02-06-'])).map(toOpt));
 
     let supMain = [];
+    // Les 3 familles de supports restent listées (famille active en premier) :
+    // le choix d'un article coche automatiquement le bouton famille correspondant.
+    const BA_SUP_NEUF = ['02-02-07', '02-02-08', '02-02-09', '02-02-13', '02-02-27', '02-02-29', '02-02-20', '02-02-33', '02-02-35'];
+    const supListsByFam = {
+      BA: BA_SUP_NEUF
+        .map(c => all.find(a => String(a.code || '').trim() === c))
+        .filter(Boolean)
+        .map(toOpt),
+      BOIS: all.filter(a => prefix(a, ['04-02-', '05-02-', '06-02-'])).map(toOpt),
+      PYL: PIQ_PYLONES.map(py => ({
+        val: py.id,
+        label: `${py.label}${py.eff ? ` (${py.eff} daN)` : ''}`, search: `01-02-01 ${py.label} ${py.eff || ''} ${py.t}`
+      })).concat(all.filter(a => prefix(a, ['01-02-', '01-00-', '01-01-'])).map(toOpt))
+    };
+    const otherSupFams = (f) => ['BA', 'BOIS', 'PYL'].filter(x => x !== f).flatMap(x => supListsByFam[x]);
     if (strict && supRole.role === 'DEPOSE') {
       supMain = depByFam;
       out.badges.sup = 'Déposes ' + poleFamily;
@@ -13978,22 +14110,14 @@ function getEvalSlotOptions(tabKey, poleFamily, isoKv, autresFilterQ, showAllAut
       supMain = all.filter(a => prefix(a, ['37-02-'])).map(toOpt);
       out.badges.sup = 'Potelets / Façades';
     } else if (poleFamily === 'BA') {
-      // Liste imposée « Type Support (Neuf / Dépose) » : les 9 références Poteau BA
-      const BA_SUP_NEUF = ['02-02-07', '02-02-08', '02-02-09', '02-02-13', '02-02-27', '02-02-29', '02-02-20', '02-02-33', '02-02-35'];
-      supMain = BA_SUP_NEUF
-        .map(c => all.find(a => String(a.code || '').trim() === c))
-        .filter(Boolean)
-        .map(toOpt);
+      supMain = [...supListsByFam.BA, ...otherSupFams('BA')];
       out.badges.sup = 'Poteaux BA';
     } else if (poleFamily === 'BOIS') {
-      supMain = all.filter(a => prefix(a, ['04-02-', '05-02-', '06-02-'])).map(toOpt);
+      supMain = [...supListsByFam.BOIS, ...otherSupFams('BOIS')];
       out.phSup2 = '-- Contrefichage / Jumelage / Dépose --';
       if (strict) out.badges.sup = 'Poteaux Bois & Renforts';
     } else {
-      supMain = PIQ_PYLONES.map(py => ({
-        val: py.id,
-        label: `${py.label}${py.eff ? ` (${py.eff} daN)` : ''}`, search: `01-02-01 ${py.label} ${py.eff || ''} ${py.t}`
-      })).concat(all.filter(a => prefix(a, ['01-02-', '01-00-', '01-01-'])).map(toOpt));
+      supMain = [...supListsByFam.PYL, ...otherSupFams('PYL')];
       if (strict) out.badges.sup = '88 Pylônes MT';
     }
 
@@ -16044,6 +16168,9 @@ function panePiq(el, targetP = P, uiState = null) {
     const wSel = el.querySelector(`#ev-work-${grp}`);
     if (!wSel) return;
     wSel.addEventListener('change', () => {
+      if (grp === 'sup') {
+        syncEvalFamilyRadios(deriveSupFamilyFromKey(wSel.value, (wSel.selectedOptions[0] || {}).text || ''), el);
+      }
       const wInfo = classifyEvalWorkChoice(wSel.value);
       if (wInfo.mode !== 'NONE' && (wInfo.fixedKey.endsWith('06-01') || wInfo.fixedKey.endsWith('07-01'))) {
         toast('⚠️ Transfèrement : vérifiez la quantité de massif dans « autre matériel » si nécessaire.');
@@ -16276,6 +16403,9 @@ function panePiq(el, targetP = P, uiState = null) {
     const q = el.querySelector(`#ev-qte-${sk}`);
     if (s) {
       s.addEventListener('change', () => {
+        if (sk === 'sup1') {
+          syncEvalFamilyRadios(deriveSupFamilyFromKey(s.value, (s.selectedOptions[0] || {}).text || ''), el);
+        }
         const defConnQ = getDefaultEvalConnectorQty(s.value);
         if (defConnQ !== null && q) {
           q.value = defConnQ;
